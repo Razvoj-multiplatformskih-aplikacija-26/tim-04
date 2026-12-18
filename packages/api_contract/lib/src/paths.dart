@@ -25,6 +25,11 @@ abstract final class ApiQuery {
   static const applicant = 'applicant';
 }
 
+abstract final class ApiHeaders {
+  static const idempotencyKey = 'Idempotency-Key';
+  static const idempotentReplayed = 'Idempotent-Replayed';
+}
+
 abstract final class ApiCookies {
   static const session = 'utociste_session';
 }

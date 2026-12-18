@@ -27,7 +27,13 @@ Future<void> main() async {
   );
   final server = RelicServer(() => IOAdapter.bind(InternetAddress(config.host), port: config.port));
   await server.mountAndStart(
-    buildHandler(animals: animals, requests: requests, sessions: sessions, corsOrigins: config.corsOrigins),
+    buildHandler(
+      animals: animals,
+      requests: requests,
+      sessions: sessions,
+      corsOrigins: config.corsOrigins,
+      idempotency: IdempotencyKeys(database, clock: const SystemClock()),
+    ),
   );
   stdout.writeln('Utociste server on http://${config.host}:${config.port}');
   await _stopSignal();

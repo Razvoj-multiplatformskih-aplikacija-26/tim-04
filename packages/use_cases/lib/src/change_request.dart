@@ -15,11 +15,13 @@ Future<Result<AdoptionRequest>> changeRequest(
     final request = await requests.find(id);
     if (request == null || !AccessPolicy.canViewRequest(by, request)) return const Failure(NotFound());
     switch (change(request)) {
+      case Failure(error: WithdrawNotAllowed()) when request.status == AdoptionRequestStatus.withdrawn:
+        return Success(request);
       case Failure(:final error):
         return Failure(error);
       case Success(:final value):
         outcome = await requests.save(value, from: request.status);
-        if (outcome is Failure) continue;
+        if (outcome case Failure(error: InvalidRequestTransition())) continue;
         return outcome;
     }
   }
