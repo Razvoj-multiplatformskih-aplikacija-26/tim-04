@@ -9,6 +9,7 @@ export 'src/ports/adoption_notifier.dart';
 export 'src/ports/adoption_request_repository.dart';
 export 'src/ports/animal_repository.dart';
 export 'src/ports/session_repository.dart';
+export 'src/ports/withdrawal_sender.dart';
 export 'src/reject_request.dart';
 export 'src/repository_exception.dart';
 export 'src/sessions.dart';

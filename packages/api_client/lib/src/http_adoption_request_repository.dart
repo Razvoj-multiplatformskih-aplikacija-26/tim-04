@@ -5,7 +5,7 @@ import 'package:use_cases/use_cases.dart';
 
 import 'api_client.dart';
 
-final class HttpAdoptionRequestRepository implements AdoptionRequestRepository {
+final class HttpAdoptionRequestRepository implements AdoptionRequestRepository, WithdrawalSender {
   const HttpAdoptionRequestRepository(this._api);
 
   final ApiClient _api;
@@ -49,6 +49,19 @@ final class HttpAdoptionRequestRepository implements AdoptionRequestRepository {
         'The server has no action for this change',
       ),
     };
+    return resultOf(answer, _request);
+  }
+
+  @override
+  Future<Result<AdoptionRequest>> send(AdoptionRequestId id, {required String idempotencyKey}) async {
+    final answer = await _api.post(ApiPaths.withdrawal(id.value), headers: {ApiHeaders.idempotencyKey: idempotencyKey});
+    if (answer case ApiAccepted(replayed: true)) {
+      try {
+        if (await find(id) case final current?) return Success(current);
+      } on RepositoryException {
+        return resultOf(answer, _request);
+      }
+    }
     return resultOf(answer, _request);
   }
 
