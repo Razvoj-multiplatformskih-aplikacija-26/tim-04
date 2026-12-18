@@ -51,6 +51,7 @@ void main() {
           notifier: const NoopNotifier(),
         ),
         sessions: sessions,
+        idempotency: IdempotencyKeys(database, clock: clock),
         corsOrigins: const [],
       ),
     );
