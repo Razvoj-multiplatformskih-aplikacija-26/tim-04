@@ -9,6 +9,7 @@ import 'package:ui/ui.dart';
 import 'dependencies.dart';
 import 'router.dart';
 import 'screens/animals/animals_screen.dart';
+import 'widgets/connection_banner.dart';
 
 class BackofficeApp extends StatefulWidget {
   const BackofficeApp({super.key, required this.dependencies, this.initialLocation = AnimalsScreen.path});
@@ -119,13 +120,23 @@ class _SignedInAppState extends State<_SignedInApp> {
             )..add(const MyRequestsRequested()),
           ),
         ],
-        child: _material(router: _router),
+        child: _material(
+          router: _router,
+          builder: (context, child) => ConnectionBanner(
+            reachability: dependencies.reachability,
+            onRetry: () {
+              context.read<AnimalsBloc>().add(const AnimalsRefreshed());
+              context.read<AdoptionRequestBloc>().add(const RequestsRefreshed());
+            },
+            child: child ?? const SizedBox.shrink(),
+          ),
+        ),
       ),
     );
   }
 }
 
-Widget _material({Key? key, Widget? home, GoRouter? router}) {
+Widget _material({Key? key, Widget? home, GoRouter? router, TransitionBuilder? builder}) {
   const title = 'Utočište — Backoffice';
   const delegates = [
     GlobalMaterialLocalizations.delegate,
@@ -143,6 +154,7 @@ Widget _material({Key? key, Widget? home, GoRouter? router}) {
       supportedLocales: const [BackofficeApp.locale],
       localizationsDelegates: delegates,
       routerConfig: router,
+      builder: builder,
     );
   }
   return MaterialApp(
