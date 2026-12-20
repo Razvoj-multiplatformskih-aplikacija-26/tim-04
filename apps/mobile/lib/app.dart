@@ -96,6 +96,7 @@ class _SignedInAppState extends State<_SignedInApp> {
   Widget build(BuildContext context) {
     final animals = widget.dependencies.animals;
     final requests = widget.dependencies.requests;
+    final feed = widget.dependencies.requestsFeed;
     return RepositoryProvider.value(
       value: widget.user,
       child: MultiBlocProvider(
@@ -112,7 +113,9 @@ class _SignedInAppState extends State<_SignedInApp> {
           BlocProvider(
             create: (_) => AdoptionRequestBloc(
               user: widget.user,
-              getRequests: GetRequests(requests: requests),
+              watchRequests: WatchRequests(feed: feed),
+              refreshRequests: RefreshRequests(feed: feed),
+              acknowledgeRejection: AcknowledgeRejection(feed: feed),
               submitRequest: SubmitRequest(
                 requests: requests,
                 animals: animals,
@@ -127,6 +130,7 @@ class _SignedInAppState extends State<_SignedInApp> {
                 notifier: const NoopNotifier(),
               ),
               rejectRequest: RejectRequest(requests: requests, notifier: const NoopNotifier()),
+              refreshEvery: const Duration(seconds: 30),
             )..add(const MyRequestsRequested()),
           ),
         ],

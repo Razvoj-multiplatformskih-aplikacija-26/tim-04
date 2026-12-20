@@ -136,4 +136,30 @@ void main() {
 
     expect(find.text('Učitavanje nije uspelo.'), findsOneWidget);
   });
+
+  testWidgets('the connection lamp says whether the data is fresh and from when it is', (tester) async {
+    final now = DateTime(2026, 12, 19, 15);
+    Future<void> show({DateTime? refreshedAt, Object? failure}) =>
+        tester.pumpWidget(_wrap(ConnectionLamp(refreshedAt: refreshedAt, failure: failure, now: now)));
+    const unreachable = RepositoryException('offline', failure: RepositoryFailure.unreachable);
+    const serverError = RepositoryException('500', failure: RepositoryFailure.serverError);
+
+    await show();
+    expect(find.text('Povezivanje…'), findsOneWidget);
+
+    await show(refreshedAt: now);
+    expect(find.text('Na mreži'), findsOneWidget);
+
+    await show(failure: unreachable);
+    expect(find.text('Van mreže'), findsOneWidget);
+
+    await show(refreshedAt: DateTime(2026, 12, 19, 9, 42), failure: unreachable);
+    expect(find.text('Van mreže · poslednja veza 09:42'), findsOneWidget);
+
+    await show(refreshedAt: DateTime(2026, 12, 18, 9, 42), failure: unreachable);
+    expect(find.text('Van mreže · poslednja veza 18. 12. 2026. 09:42'), findsOneWidget);
+
+    await show(refreshedAt: DateTime(2026, 12, 19, 9, 42).toUtc(), failure: serverError);
+    expect(find.text('Greška na serveru · poslednja veza 09:42'), findsOneWidget);
+  });
 }

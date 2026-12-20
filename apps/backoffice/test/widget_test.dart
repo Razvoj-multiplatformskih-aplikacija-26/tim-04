@@ -19,6 +19,11 @@ const _narrow = Size(600, 900);
 BackofficeDependencies _dependencies(FakeShelterRepository repository, User user) => BackofficeDependencies(
   animals: repository,
   requests: FakeAdoptionRequestRepository(repository),
+  requestsFeed: OnlineRequestsFeed(
+    requests: FakeAdoptionRequestRepository(repository),
+    animals: repository,
+    clock: FixedClock(DateTime(2026, 10, 29, 10)),
+  ),
   sessions: FakeSessions(signedIn: user),
   clock: FixedClock(DateTime(2026, 10, 29, 10)),
   newId: () => 'r-test',
@@ -362,6 +367,11 @@ void main() {
           dependencies: BackofficeDependencies(
             animals: repo,
             requests: FakeAdoptionRequestRepository(repo),
+            requestsFeed: OnlineRequestsFeed(
+              requests: FakeAdoptionRequestRepository(repo),
+              animals: repo,
+              clock: FixedClock(DateTime(2026, 10, 29, 10)),
+            ),
             sessions: sessions,
             clock: FixedClock(DateTime(2026, 10, 29, 10)),
             newId: () => 'r-test',

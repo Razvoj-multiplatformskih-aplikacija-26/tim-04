@@ -7,6 +7,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ui/ui.dart';
 
+import '../widgets/requests_connection_lamp.dart';
+
 class MyRequestsScreen extends StatelessWidget {
   const MyRequestsScreen({super.key});
 
@@ -15,38 +17,46 @@ class MyRequestsScreen extends StatelessWidget {
     final bloc = context.read<AdoptionRequestBloc>();
     return Scaffold(
       appBar: AppBar(title: const Text('Moji zahtevi')),
-      body: BlocBuilder<AdoptionRequestBloc, AdoptionRequestState>(
-        builder: (context, state) => switch (state) {
-          RequestsLoading() => const LoadingView(),
-          RequestsFailure(:final cause) => FailureView(
-            cause: cause,
-            onRetry: () => bloc.add(const MyRequestsRequested()),
+      body: Column(
+        children: [
+          const RequestsConnectionLamp(),
+          Expanded(
+            child: BlocBuilder<AdoptionRequestBloc, AdoptionRequestState>(
+              builder: (context, state) => switch (state) {
+                RequestsLoading() => const LoadingView(),
+                RequestsFailure(:final cause) => FailureView(
+                  cause: cause,
+                  onRetry: () => bloc.add(const MyRequestsRequested()),
+                ),
+                RequestsLoaded(isEmpty: true) => Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const EmptyView(message: 'Još niste podneli nijedan zahtev.', icon: Icons.assignment_outlined),
+                    FilledButton.tonal(onPressed: () => context.go('/'), child: const Text('Pogledaj životinje')),
+                  ],
+                ),
+                RequestsLoaded(:final requests, :final animals) => RefreshIndicator(
+                  onRefresh: () {
+                    final done = Completer<void>();
+                    bloc.add(RequestsRefreshed(done));
+                    return done.future;
+                  },
+                  child: _RequestList(requests: requests, animals: animals),
+                ),
+              },
+            ),
           ),
-          RequestsLoaded(isEmpty: true) => Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const EmptyView(message: 'Još niste podneli nijedan zahtev.', icon: Icons.assignment_outlined),
-              FilledButton.tonal(onPressed: () => context.go('/'), child: const Text('Pogledaj životinje')),
-            ],
-          ),
-          RequestsLoaded(:final requests) => RefreshIndicator(
-            onRefresh: () {
-              final done = Completer<void>();
-              bloc.add(RequestsRefreshed(done));
-              return done.future;
-            },
-            child: _RequestList(requests: requests),
-          ),
-        },
+        ],
       ),
     );
   }
 }
 
 class _RequestList extends StatelessWidget {
-  const _RequestList({required this.requests});
+  const _RequestList({required this.requests, required this.animals});
 
   final List<AdoptionRequest> requests;
+  final Map<AnimalId, Animal> animals;
 
   @override
   Widget build(BuildContext context) {
@@ -56,20 +66,23 @@ class _RequestList extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       itemCount: newestFirst.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) => _RequestCard(request: newestFirst[index]),
+      itemBuilder: (context, index) {
+        final request = newestFirst[index];
+        return _RequestCard(request: request, animal: animals[request.animalId]);
+      },
     );
   }
 }
 
 class _RequestCard extends StatelessWidget {
-  const _RequestCard({required this.request});
+  const _RequestCard({required this.request, required this.animal});
 
   final AdoptionRequest request;
+  final Animal? animal;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final animal = context.watch<AnimalsBloc>().animalById(request.animalId);
     return Card(
       child: InkWell(
         onTap: () => context.push('/requests/${request.id.value}'),

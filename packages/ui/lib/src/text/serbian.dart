@@ -27,6 +27,14 @@ final _longDate = DateFormat('d. MMMM y.', serbianLatin);
 
 String formatLongDate(DateTime date) => _longDate.format(date);
 
+final _time = DateFormat('HH:mm', serbianLatin);
+
+String formatTime(DateTime time) => _time.format(time.toLocal());
+
+final _dateAndTime = DateFormat('d. M. y. HH:mm', serbianLatin);
+
+String formatDateAndTime(DateTime time) => _dateAndTime.format(time.toLocal());
+
 extension AnimalStatusLabel on AnimalStatus {
   String get label => switch (this) {
     Received() => 'Primljena',

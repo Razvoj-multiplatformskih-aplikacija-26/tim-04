@@ -11,13 +11,24 @@ part 'requests_state.dart';
 final class AdoptionRequestBloc extends Bloc<AdoptionRequestEvent, AdoptionRequestState> {
   AdoptionRequestBloc({
     required this.user,
-    required this.getRequests,
+    required this.watchRequests,
+    required this.refreshRequests,
+    required this.acknowledgeRejection,
     required this.submitRequest,
     required this.withdrawRequest,
     required this.approveRequest,
     required this.rejectRequest,
+    this.refreshEvery,
   }) : super(const RequestsLoading()) {
-    on<MyRequestsRequested>((event, emit) => _load(emit));
+    on<MyRequestsRequested>(_onRequested);
+    on<_RequestsArrived>(_onArrived);
+    on<RequestsRefreshed>((event, emit) async {
+      try {
+        await _refresh(emit);
+      } finally {
+        event.done?.complete();
+      }
+    });
     on<RequestSubmitted>(
       (event, emit) => _act(
         emit,
@@ -32,49 +43,68 @@ final class AdoptionRequestBloc extends Bloc<AdoptionRequestEvent, AdoptionReque
     on<RequestApproved>(
       (event, emit) => _act(emit, () => approveRequest(id: event.id, by: user), (outcome) => outcome.approved),
     );
+    on<RequestRejectionAcknowledged>((event, emit) => acknowledgeRejection(event.changeKey));
     on<RequestsNoticeAcknowledged>((event, emit) {
       final current = state;
-      if (current is RequestsLoaded && current.notice != null) {
-        emit(RequestsLoaded(requests: current.requests));
-      }
-    });
-    on<RequestsRefreshed>((event, emit) async {
-      try {
-        await _refresh(emit);
-      } on RepositoryException catch (_) {
-      } finally {
-        event.done?.complete();
-      }
+      if (current is RequestsLoaded && current.notice != null) emit(current.copyWith(clearNotice: true));
     });
   }
 
   final User user;
-  final GetRequests getRequests;
+  final WatchRequests watchRequests;
+  final RefreshRequests refreshRequests;
+  final AcknowledgeRejection acknowledgeRejection;
   final SubmitRequest submitRequest;
   final WithdrawRequest withdrawRequest;
   final ApproveRequest approveRequest;
   final RejectRequest rejectRequest;
+  final Duration? refreshEvery;
 
-  List<AdoptionRequest> _requests = const [];
+  StreamSubscription<RequestsSnapshot?>? _feed;
+  Timer? _poll;
+  Object? _refreshFailure;
 
-  Future<void> _load(Emitter<AdoptionRequestState> emit) async {
+  Future<void> _onRequested(MyRequestsRequested event, Emitter<AdoptionRequestState> emit) async {
     emit(const RequestsLoading());
+    unawaited(_feed?.cancel());
+    _feed = watchRequests(user).listen((snapshot) => add(_RequestsArrived(snapshot)), onError: addError);
+    _poll?.cancel();
+    if (refreshEvery case final every?) _poll = Timer.periodic(every, (_) => add(const RequestsRefreshed()));
+    await _refresh(emit);
+  }
+
+  void _onArrived(_RequestsArrived event, Emitter<AdoptionRequestState> emit) {
+    final snapshot = event.snapshot;
+    if (snapshot == null) return;
+    emit(
+      _loaded.copyWith(
+        requests: snapshot.requests,
+        animals: snapshot.animals,
+        refreshedAt: snapshot.refreshedAt,
+        refreshFailure: _refreshFailure,
+        pending: snapshot.pending,
+        rejections: snapshot.rejections,
+      ),
+    );
+  }
+
+  Future<void> _refresh(Emitter<AdoptionRequestState> emit) async {
     try {
-      await _refresh(emit);
-    } catch (error) {
-      emit(RequestsFailure(error));
+      await refreshRequests(user);
+      _refreshFailure = null;
+      final current = state;
+      if (current is RequestsLoaded && current.refreshFailure != null) {
+        emit(current.copyWith(clearRefreshFailure: true));
+      }
+    } catch (cause) {
+      _refreshFailure = cause;
+      final current = state;
+      emit(
+        current is RequestsLoaded && current.refreshedAt != null
+            ? current.copyWith(refreshFailure: cause)
+            : RequestsFailure(cause),
+      );
     }
-  }
-
-  Future<void> _refresh(Emitter<AdoptionRequestState> emit, {RequestsNotice? notice}) async {
-    _requests = await getRequests(user);
-    emit(RequestsLoaded(requests: _requests, notice: notice));
-  }
-
-  Future<void> _reload() async {
-    try {
-      _requests = await getRequests(user);
-    } on RepositoryException catch (_) {}
   }
 
   Future<void> _act<T>(
@@ -82,17 +112,30 @@ final class AdoptionRequestBloc extends Bloc<AdoptionRequestEvent, AdoptionReque
     Future<Result<T>> Function() action,
     AdoptionRequest Function(T value) saved,
   ) async {
+    if (_loaded.busy) return;
+    emit(_loaded.copyWith(busy: true, clearNotice: true));
+    RequestsNotice notice;
     try {
-      emit(RequestsLoaded(requests: _requests, busy: true));
-      switch (await action()) {
-        case Failure(:final error):
-          await _reload();
-          emit(RequestsLoaded(requests: _requests, notice: RequestRefused(error)));
-        case Success(:final value):
-          await _refresh(emit, notice: RequestSaved(saved(value)));
-      }
-    } catch (error) {
-      emit(RequestsLoaded(requests: _requests, notice: RequestFailed(error)));
+      notice = switch (await action()) {
+        Failure(:final error) => RequestRefused(error),
+        Success(:final value) => RequestSaved(saved(value)),
+      };
+    } catch (cause) {
+      notice = RequestFailed(cause);
     }
+    emit(_loaded.copyWith(busy: false, notice: notice));
+    await _refresh(emit);
+  }
+
+  RequestsLoaded get _loaded => switch (state) {
+    final RequestsLoaded loaded => loaded,
+    _ => const RequestsLoaded(requests: []),
+  };
+
+  @override
+  Future<void> close() async {
+    _poll?.cancel();
+    await _feed?.cancel();
+    return super.close();
   }
 }

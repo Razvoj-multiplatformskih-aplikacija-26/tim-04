@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ui/ui.dart';
 
+import '../widgets/catalog_failure_view.dart';
+
 class AnimalDetailScreen extends StatelessWidget {
   const AnimalDetailScreen({super.key, required this.id});
 
@@ -20,7 +22,7 @@ class AnimalDetailScreen extends StatelessWidget {
             return const _Message(child: LoadingView());
           case AnimalsFailure(:final cause):
             return _Message(
-              child: FailureView(cause: cause, onRetry: () => bloc.add(const AnimalsRetried())),
+              child: CatalogFailureView(cause: cause, onRetry: () => bloc.add(const AnimalsRetried())),
             );
           case AnimalsEmpty() || AnimalsLoaded():
             final animal = bloc.animalById(id);

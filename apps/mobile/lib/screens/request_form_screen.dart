@@ -48,7 +48,7 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
     final animal = context.read<AnimalsBloc>().animalById(widget.animalId);
     final name = animal?.name.text ?? 'ovu životinju';
     return BlocConsumer<AdoptionRequestBloc, AdoptionRequestState>(
-      listenWhen: (previous, current) => current is RequestsLoaded && current.notice != null,
+      listenWhen: bringsNotice,
       listener: (context, state) => _showNotice(context, (state as RequestsLoaded).notice!),
       builder: (context, state) {
         final busy = state is RequestsLoaded && state.busy;
