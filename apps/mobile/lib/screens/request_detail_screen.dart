@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:ui/ui.dart';
 
+import '../dependencies.dart';
+import '../widgets/rejected_changes.dart';
 import '../widgets/requests_connection_lamp.dart';
+import '../widgets/waiting_to_send.dart';
 
 class RequestDetailScreen extends StatelessWidget {
   const RequestDetailScreen({super.key, required this.id});
@@ -20,6 +23,8 @@ class RequestDetailScreen extends StatelessWidget {
 
   void _showNotice(BuildContext context, RequestsNotice notice) {
     final message = switch (notice) {
+      RequestSaved() when context.read<AppDependencies>().queuesChanges =>
+        'Povlačenje je sačuvano na telefonu i šalje se na server.',
       RequestSaved() => 'Zahtev je povučen.',
       RequestRefused(:final error) => error.message,
       RequestFailed(:final cause) => failureMessage(cause, fallback: 'Povlačenje nije uspelo. Pokušajte ponovo.'),
@@ -42,10 +47,15 @@ class RequestDetailScreen extends StatelessWidget {
             return _Message(
               child: FailureView(cause: cause, onRetry: () => bloc.add(const MyRequestsRequested())),
             );
-          case RequestsLoaded(:final requests, :final animals, :final busy):
+          case RequestsLoaded(:final requests, :final animals, :final pending, :final busy):
             final request = _find(requests);
             if (request == null) return const _Message(child: EmptyView(message: 'Zahtev nije pronađen.'));
-            return _RequestDetail(request: request, animal: animals[request.animalId], busy: busy);
+            return _RequestDetail(
+              request: request,
+              animal: animals[request.animalId],
+              waiting: pending.contains(request.id),
+              busy: busy,
+            );
         }
       },
     );
@@ -67,10 +77,11 @@ class _Message extends StatelessWidget {
 }
 
 class _RequestDetail extends StatelessWidget {
-  const _RequestDetail({required this.request, required this.animal, required this.busy});
+  const _RequestDetail({required this.request, required this.animal, required this.waiting, required this.busy});
 
   final AdoptionRequest request;
   final Animal? animal;
+  final bool waiting;
   final bool busy;
 
   Future<void> _confirmWithdrawal(BuildContext context, String animalName) async {
@@ -94,12 +105,13 @@ class _RequestDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final animalName = animal?.name.text ?? request.animalId.value;
-    final canWithdraw = request.status == AdoptionRequestStatus.pending;
+    final canWithdraw = request.status == AdoptionRequestStatus.pending && !waiting;
     return Scaffold(
       appBar: AppBar(title: const Text('Zahtev')),
       body: Column(
         children: [
           const RequestsConnectionLamp(),
+          RejectedChanges(only: request.id),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -113,6 +125,7 @@ class _RequestDetail extends StatelessWidget {
                     RequestStatusChip(status: request.status),
                   ],
                 ),
+                if (waiting) ...[const SizedBox(height: 8), const WaitingToSend()],
                 const SizedBox(height: 24),
                 Card(
                   child: Column(

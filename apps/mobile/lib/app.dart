@@ -50,12 +50,20 @@ class _UtocisteAppState extends State<UtocisteApp> {
             ),
             SignedOut(:final reason) => _material(
               key: ValueKey('signed-out ${reason?.name}'),
-              home: LoginScreen(
-                title: 'Utočište',
-                logIn: dependencies.logIn,
-                reason: reason,
-                roleNotAllowedMessage: 'Aplikacija je za udomitelje. Osoblje koristi backoffice.',
-                onSignedIn: (user) => _session.add(SessionStarted(user)),
+              home: StreamBuilder<int>(
+                stream: dependencies.unsentWithdrawals,
+                initialData: 0,
+                builder: (context, unsent) => LoginScreen(
+                  title: 'Utočište',
+                  logIn: dependencies.logIn,
+                  reason: reason,
+                  notice: switch (unsent.data ?? 0) {
+                    0 => null,
+                    final count => 'Neposlata povlačenja ($count) čekaju da se ponovo prijavite.',
+                  },
+                  roleNotAllowedMessage: 'Aplikacija je za udomitelje. Osoblje koristi backoffice.',
+                  onSignedIn: (user) => _session.add(SessionStarted(user)),
+                ),
               ),
             ),
             SignedIn(:final user) => _SignedInApp(key: ValueKey(user.id), user: user, dependencies: dependencies),
@@ -102,6 +110,7 @@ class _SignedInAppState extends State<_SignedInApp> {
       child: MultiBlocProvider(
         providers: [
           BlocProvider(
+            lazy: false,
             create: (_) => AnimalsBloc(
               getAnimals: GetAnimals(animals: animals),
               intakeAnimal: IntakeAnimal(animals: animals, clock: const SystemClock(), newId: _newAnimalId),
@@ -111,6 +120,7 @@ class _SignedInAppState extends State<_SignedInApp> {
             )..add(const AnimalsRequested()),
           ),
           BlocProvider(
+            lazy: false,
             create: (_) => AdoptionRequestBloc(
               user: widget.user,
               watchRequests: WatchRequests(feed: feed),
@@ -134,10 +144,39 @@ class _SignedInAppState extends State<_SignedInApp> {
             )..add(const MyRequestsRequested()),
           ),
         ],
-        child: _material(router: _router),
+        child: _RefreshOnResume(child: _material(router: _router)),
       ),
     );
   }
+}
+
+class _RefreshOnResume extends StatefulWidget {
+  const _RefreshOnResume({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_RefreshOnResume> createState() => _RefreshOnResumeState();
+}
+
+class _RefreshOnResumeState extends State<_RefreshOnResume> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    final requests = context.read<AdoptionRequestBloc>();
+    _lifecycle = AppLifecycleListener(onResume: () => requests.add(const RequestsRefreshed()));
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 Widget _material({Key? key, Widget? home, GoRouter? router}) {
