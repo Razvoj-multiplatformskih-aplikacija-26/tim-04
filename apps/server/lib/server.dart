@@ -10,3 +10,4 @@ export 'src/seed.dart' show seedDemoData;
 export 'src/postgres_adoption_request_repository.dart';
 export 'src/request_handlers.dart';
 export 'src/account_store.dart';
+export 'src/idempotency.dart';

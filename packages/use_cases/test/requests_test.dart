@@ -80,6 +80,37 @@ void main() {
       expect(requests.stored(anas.id).status, AdoptionRequestStatus.approved);
     });
 
+    test('withdrawing a withdrawn request again is the same intent and succeeds', () async {
+      final withdrawn = request('r-ana', ana, status: AdoptionRequestStatus.withdrawn);
+      final requests = InMemoryRequests([withdrawn]);
+      final withdraw = WithdrawRequest(requests: requests, clock: clock);
+
+      expect(await withdraw(id: withdrawn.id, by: ana), Success(withdrawn));
+      expect(requests.stored(withdrawn.id).status, AdoptionRequestStatus.withdrawn);
+    });
+
+    test('when another device withdraws the request meanwhile, the late withdrawal also succeeds', () async {
+      final requests = RequestsChangedMeanwhile([anas], changeTo: AdoptionRequestStatus.withdrawn);
+      final withdraw = WithdrawRequest(requests: requests, clock: clock);
+
+      expect(await withdraw(id: anas.id, by: ana), Success(anas.copyWith(status: AdoptionRequestStatus.withdrawn)));
+      expect(requests.stored(anas.id).status, AdoptionRequestStatus.withdrawn);
+    });
+
+    test('a withdrawn request of another adopter is still not found', () async {
+      final withdrawn = request('r-ana', ana, status: AdoptionRequestStatus.withdrawn);
+      final withdraw = WithdrawRequest(requests: InMemoryRequests([withdrawn]), clock: clock);
+
+      expect(await withdraw(id: withdrawn.id, by: marko), const Failure<AdoptionRequest>(NotFound()));
+    });
+
+    test('a rejected request is not the same intent and cannot be withdrawn', () async {
+      final rejected = request('r-ana', ana, status: AdoptionRequestStatus.rejected);
+      final withdraw = WithdrawRequest(requests: InMemoryRequests([rejected]), clock: clock);
+
+      expect(await withdraw(id: rejected.id, by: ana), const Failure<AdoptionRequest>(WithdrawNotAllowed()));
+    });
+
     test('the applicant is notified after the rejection is saved', () async {
       final notifier = RecordingNotifier();
       final reject = RejectRequest(requests: InMemoryRequests([anas]), notifier: notifier);

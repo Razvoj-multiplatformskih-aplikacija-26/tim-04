@@ -87,6 +87,95 @@ void main() {
     expect(requestsOver(server).submit(request), failsWith(RepositoryFailure.refused));
   });
 
+  group('withdrawal from the queue', () {
+    final withdrawn = request.copyWith(status: AdoptionRequestStatus.withdrawn);
+    final approved = request.copyWith(status: AdoptionRequestStatus.approved);
+
+    http.Response jsonAnswer(Object? body, {Map<String, String> headers = const {}}) =>
+        http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json; charset=utf-8', ...headers});
+
+    test('the key goes in the Idempotency-Key header with every attempt', () async {
+      final keys = <String?>[];
+      final server = MockClient((sent) async {
+        expect(sent.url.path, ApiPaths.withdrawal(request.id.value));
+        keys.add(sent.headers[ApiHeaders.idempotencyKey]);
+        return jsonAnswer(withdrawn.toDto().toJson());
+      });
+      final requests = requestsOver(server);
+
+      await requests.send(request.id, idempotencyKey: 'key-1');
+      final result = await requests.send(request.id, idempotencyKey: 'key-1');
+
+      expect(keys, ['key-1', 'key-1']);
+      expect(result, Success(withdrawn));
+    });
+
+    test('a replayed answer is followed by a read of the request as it is now', () async {
+      final calls = <String>[];
+      final server = MockClient((sent) async {
+        calls.add('${sent.method} ${sent.url.path}');
+        if (sent.method == 'POST') {
+          return jsonAnswer(withdrawn.toDto().toJson(), headers: {'idempotent-replayed': 'true'});
+        }
+        return jsonAnswer([approved.toDto().toJson()]);
+      });
+
+      final result = await requestsOver(server).send(request.id, idempotencyKey: 'key-1');
+
+      expect(calls, ['POST ${ApiPaths.withdrawal(request.id.value)}', 'GET ${ApiPaths.adoptionRequests}']);
+      expect(result, Success(approved));
+    });
+
+    test('a replayed answer stays a success when the following read fails', () async {
+      final server = MockClient((sent) async {
+        if (sent.method == 'POST') {
+          return jsonAnswer(withdrawn.toDto().toJson(), headers: {'idempotent-replayed': 'true'});
+        }
+        throw http.ClientException('Connection refused', sent.url);
+      });
+
+      final result = await requestsOver(server).send(request.id, idempotencyKey: 'key-1');
+
+      expect(result, Success(withdrawn));
+    });
+
+    test('a key still in use is a failure the queue tries again', () async {
+      final server = MockClient(
+        (sent) async =>
+            problemAnswer(const ProblemDto(status: 409, code: ErrorCodes.idempotencyKeyInUse, title: 'Still running')),
+      );
+
+      expect(requestsOver(server).send(request.id, idempotencyKey: 'key-1'), failsWith(RepositoryFailure.unavailable));
+    });
+
+    test('a withdrawal the server refuses by rule is a domain error, not a failure', () async {
+      final server = MockClient((sent) async => problemAnswer(const WithdrawNotAllowed().toProblem()));
+
+      final result = await requestsOver(server).send(request.id, idempotencyKey: 'key-1');
+
+      expect(result, const Failure<AdoptionRequest>(WithdrawNotAllowed()));
+    });
+  });
+
+  test('every call tells whether the server could be reached', () async {
+    var reachable = false;
+    final server = MockClient((sent) async {
+      if (!reachable) throw http.ClientException('Connection refused', sent.url);
+      return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+    });
+    final api = ApiClient(baseUri: Uri.parse('http://localhost:8080'), httpClient: server, keepsSessionInCookie: false);
+    final seen = <bool>[];
+    final subscription = api.reachability.listen(seen.add);
+
+    await expectLater(HttpAdoptionRequestRepository(api).requests(), throwsA(isA<RepositoryException>()));
+    reachable = true;
+    await HttpAdoptionRequestRepository(api).requests();
+    await Future<void>.delayed(Duration.zero);
+    await subscription.cancel();
+
+    expect(seen, [false, true]);
+  });
+
   group('session', () {
     final user = const UserDto(id: 'u-ana', name: 'Ana Petrović', role: UserDto.adopter);
 

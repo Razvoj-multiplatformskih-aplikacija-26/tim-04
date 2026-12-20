@@ -16,6 +16,7 @@ final class BackofficeDependencies {
     required this.newId,
     this.users = const [],
     this.fakeRepository,
+    this.reachability = const Stream.empty(),
   }) : getAnimals = GetAnimals(animals: animals),
        intakeAnimal = IntakeAnimal(animals: animals, clock: clock, newId: () => 'a-${newId()}'),
        startQuarantine = StartQuarantine(animals: animals, clock: clock),
@@ -51,6 +52,7 @@ final class BackofficeDependencies {
       clock: clock,
       newId: () => 'new-${++nextId}',
       users: seedUsers,
+      reachability: api.reachability,
     );
   }
 
@@ -95,6 +97,7 @@ final class BackofficeDependencies {
   final RestoreSession restoreSession;
   final LogOut logOut;
   final Stream<void> sessionExpirations;
+  final Stream<bool> reachability;
 
   String nameOf(UserId id) => users.where((u) => u.id == id).firstOrNull?.name ?? id.value;
 }

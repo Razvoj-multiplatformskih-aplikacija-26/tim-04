@@ -28,7 +28,7 @@ void main() {
   tearDownAll(() => database.close());
 
   setUp(() async {
-    await database.execute('TRUNCATE adoption_requests, animals, users');
+    await database.execute('TRUNCATE idempotency_keys, adoption_requests, animals, users');
     for (final user in [_milica, _petar, _coordinator]) {
       await database.execute(
         Sql.named('INSERT INTO users (id, name, role) VALUES (@id, @name, @role)'),

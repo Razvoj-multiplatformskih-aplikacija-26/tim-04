@@ -15,9 +15,10 @@ sealed class ApiAnswer {
 }
 
 final class ApiAccepted extends ApiAnswer {
-  const ApiAccepted(this.json);
+  const ApiAccepted(this.json, {this.replayed = false});
 
   final Object? json;
+  final bool replayed;
 }
 
 final class ApiRejected extends ApiAnswer {
@@ -48,17 +49,28 @@ final class ApiClient {
   final Duration timeout;
   final http.Client _http;
   final _expirations = StreamController<void>.broadcast();
+  final _reachability = StreamController<bool>.broadcast();
 
   Stream<void> get expirations => _expirations.stream;
 
+  Stream<bool> get reachability => _reachability.stream;
+
   Future<ApiAnswer> get(String path) => _send('GET', path);
 
-  Future<ApiAnswer> post(String path, {Map<String, Object?>? body}) => _send('POST', path, body: body);
+  Future<ApiAnswer> post(String path, {Map<String, Object?>? body, Map<String, String> headers = const {}}) =>
+      _send('POST', path, body: body, headers: headers);
 
   Future<ApiAnswer> delete(String path) => _send('DELETE', path);
 
-  Future<ApiAnswer> _send(String method, String path, {Map<String, Object?>? body}) async {
-    final request = http.Request(method, baseUri.replace(path: path))..headers['Accept'] = 'application/json';
+  Future<ApiAnswer> _send(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    Map<String, String> headers = const {},
+  }) async {
+    final request = http.Request(method, baseUri.replace(path: path))
+      ..headers.addAll(headers)
+      ..headers['Accept'] = 'application/json';
     if (!keepsSessionInCookie) {
       if (await tokens.read() case final token?) request.headers['Authorization'] = 'Bearer $token';
     }
@@ -71,22 +83,30 @@ final class ApiClient {
     try {
       response = await _http.send(request).then(http.Response.fromStream).timeout(timeout);
     } on http.ClientException catch (cause) {
+      _reachability.add(false);
       throw RepositoryException('Server unreachable', failure: RepositoryFailure.unreachable, cause: cause);
     } on TimeoutException catch (cause) {
+      _reachability.add(false);
       throw RepositoryException('Server did not answer', failure: RepositoryFailure.unreachable, cause: cause);
     }
+    _reachability.add(true);
     return _answerOf(response);
   }
 
   ApiAnswer _answerOf(http.Response response) {
     final status = response.statusCode;
     final json = readJson(() => response.body.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes)));
-    if (status >= 200 && status < 300) return ApiAccepted(json);
+    if (status >= 200 && status < 300) {
+      return ApiAccepted(json, replayed: response.headers[ApiHeaders.idempotentReplayed.toLowerCase()] == 'true');
+    }
     if (status >= 400 && status < 500 && json is Map<String, Object?>) {
       final problem = readJson(() => ProblemDto.fromJson(json));
       if (problem.code case ErrorCodes.sessionExpired || ErrorCodes.signInRequired) {
         _expirations.add(null);
         throw const RepositoryException('Session expired', failure: RepositoryFailure.sessionExpired);
+      }
+      if (problem.code == ErrorCodes.idempotencyKeyInUse) {
+        throw const RepositoryException('The same change is still running', failure: RepositoryFailure.unavailable);
       }
       return switch (problem.toDomainError()) {
         final error? => ApiRejected(error),

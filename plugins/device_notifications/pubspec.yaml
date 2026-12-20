@@ -1,0 +1,39 @@
+name: device_notifications
+description: Shows a notification on the device that opens a link in the app; Android only, other platforms say it is not available.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.0
+  flutter: '>=3.38.0'
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  meta: 1.19.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  pigeon: 27.3.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: rs.raf.rma.device_notifications
+        pluginClass: DeviceNotificationsPlugin
+      ios:
+        dartPluginClass: UnavailableNotifications
+      macos:
+        dartPluginClass: UnavailableNotifications
+      windows:
+        dartPluginClass: UnavailableNotifications
+      linux:
+        dartPluginClass: UnavailableNotifications
+      web:
+        pluginClass: UnavailableNotificationsWeb
+        fileName: src/unavailable_notifications_web.dart
