@@ -11,6 +11,8 @@ import 'package:mobile/data/local_first_sessions.dart';
 import 'package:mobile/data/seed.dart';
 import 'package:use_cases/use_cases.dart';
 
+import 'support.dart';
+
 final class FakeServerSessions implements SessionRepository {
   RepositoryFailure? failure;
   User? user = ana;
@@ -53,6 +55,7 @@ void main() {
   LocalFirstRequests requestsOver(FakeShelterRepository shelter) => LocalFirstRequests(
     requests: FakeAdoptionRequestRepository(shelter),
     animals: shelter,
+    sender: FakeWithdrawalServer(shelter),
     database: database,
     clock: clock,
   );

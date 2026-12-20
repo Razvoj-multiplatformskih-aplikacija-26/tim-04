@@ -16,6 +16,7 @@ final class AppDependencies {
     required this.requests,
     required this.requestsFeed,
     required SessionRepository sessions,
+    this.queuesChanges = false,
     this.fakeRepository,
   }) : logIn = LogIn(sessions: sessions),
        restoreSession = RestoreSession(sessions: sessions),
@@ -31,16 +32,19 @@ final class AppDependencies {
       ),
     );
     final animals = HttpAnimalRepository(api);
-    final requests = HttpAdoptionRequestRepository(api);
+    final server = HttpAdoptionRequestRepository(api);
+    final requests = LocalFirstRequests(
+      requests: server,
+      animals: animals,
+      sender: server,
+      database: database,
+      clock: const SystemClock(),
+    );
     return AppDependencies(
       animals: animals,
       requests: requests,
-      requestsFeed: LocalFirstRequests(
-        requests: requests,
-        animals: animals,
-        database: database,
-        clock: const SystemClock(),
-      ),
+      requestsFeed: requests,
+      queuesChanges: true,
       sessions: LocalFirstSessions(remote: HttpSessionRepository(api), database: database),
     );
   }
@@ -60,6 +64,7 @@ final class AppDependencies {
   final AnimalRepository animals;
   final AdoptionRequestRepository requests;
   final RequestsFeed requestsFeed;
+  final bool queuesChanges;
   final FakeShelterRepository? fakeRepository;
   final LogIn logIn;
   final RestoreSession restoreSession;

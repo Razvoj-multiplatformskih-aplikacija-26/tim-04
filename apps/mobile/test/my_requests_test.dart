@@ -71,11 +71,10 @@ void main() {
 
   testWidgets('requests that were never loaded say why there is nothing to show', (tester) async {
     usePhoneSize(tester);
-    final repository = FakeShelterRepository(latency: Duration.zero);
+    final repository = FakeShelterRepository(latency: Duration.zero)..failingRequests = 2;
     await tester.pumpWidget(appWith(repository));
     await settle(tester);
 
-    repository.failNextRequest();
     await openTab(tester, 'Moji zahtevi');
     expect(find.text('Van mreže'), findsOneWidget);
     expect(find.text('Nema veze sa serverom.'), findsOneWidget);

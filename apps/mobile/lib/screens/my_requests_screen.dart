@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:ui/ui.dart';
 
 import '../widgets/requests_connection_lamp.dart';
+import '../widgets/waiting_to_send.dart';
 
 class MyRequestsScreen extends StatelessWidget {
   const MyRequestsScreen({super.key});
@@ -35,13 +36,13 @@ class MyRequestsScreen extends StatelessWidget {
                     FilledButton.tonal(onPressed: () => context.go('/'), child: const Text('Pogledaj životinje')),
                   ],
                 ),
-                RequestsLoaded(:final requests, :final animals) => RefreshIndicator(
+                RequestsLoaded(:final requests, :final animals, :final pending) => RefreshIndicator(
                   onRefresh: () {
                     final done = Completer<void>();
                     bloc.add(RequestsRefreshed(done));
                     return done.future;
                   },
-                  child: _RequestList(requests: requests, animals: animals),
+                  child: _RequestList(requests: requests, animals: animals, pending: pending),
                 ),
               },
             ),
@@ -53,10 +54,11 @@ class MyRequestsScreen extends StatelessWidget {
 }
 
 class _RequestList extends StatelessWidget {
-  const _RequestList({required this.requests, required this.animals});
+  const _RequestList({required this.requests, required this.animals, required this.pending});
 
   final List<AdoptionRequest> requests;
   final Map<AnimalId, Animal> animals;
+  final Set<AdoptionRequestId> pending;
 
   @override
   Widget build(BuildContext context) {
@@ -68,17 +70,18 @@ class _RequestList extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final request = newestFirst[index];
-        return _RequestCard(request: request, animal: animals[request.animalId]);
+        return _RequestCard(request: request, animal: animals[request.animalId], waiting: pending.contains(request.id));
       },
     );
   }
 }
 
 class _RequestCard extends StatelessWidget {
-  const _RequestCard({required this.request, required this.animal});
+  const _RequestCard({required this.request, required this.animal, required this.waiting});
 
   final AdoptionRequest request;
   final Animal? animal;
+  final bool waiting;
 
   @override
   Widget build(BuildContext context) {
@@ -99,6 +102,7 @@ class _RequestCard extends StatelessWidget {
                     Text(animal?.name.text ?? request.animalId.value, style: theme.textTheme.titleMedium),
                     const SizedBox(height: 4),
                     Text('Podnet ${formatLongDate(request.createdAt)}', style: theme.textTheme.bodyMedium),
+                    if (waiting) ...[const SizedBox(height: 8), const WaitingToSend()],
                   ],
                 ),
               ),

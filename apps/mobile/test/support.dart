@@ -1,3 +1,4 @@
+import 'package:domain/domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -30,4 +31,42 @@ Future<void> openRequestForm(WidgetTester tester, String animalName) async {
   await settle(tester);
   await tester.tap(find.text('Podnesi zahtev'));
   await settle(tester);
+}
+
+final class FakeWithdrawalServer implements WithdrawalSender {
+  FakeWithdrawalServer(this.shelter);
+
+  final FakeShelterRepository shelter;
+  final attempts = <(String, String)>[];
+  final _answers = <String, Result<AdoptionRequest>>{};
+  RepositoryFailure? failure;
+  bool loseNextAnswer = false;
+
+  int get executed => _answers.length;
+
+  @override
+  Future<Result<AdoptionRequest>> send(AdoptionRequestId id, {required String idempotencyKey}) async {
+    attempts.add((id.value, idempotencyKey));
+    if (failure case final failure?) throw RepositoryException('Simulated failure', failure: failure);
+    final answer = _answers[idempotencyKey] ??= await _withdraw(id);
+    if (loseNextAnswer) {
+      loseNextAnswer = false;
+      throw const RepositoryException('Answer lost', failure: RepositoryFailure.unreachable);
+    }
+    return answer;
+  }
+
+  Future<Result<AdoptionRequest>> _withdraw(AdoptionRequestId id) async {
+    final requests = FakeAdoptionRequestRepository(shelter);
+    final current = await requests.find(id);
+    return switch (current) {
+      null => const Failure(NotFound()),
+      AdoptionRequest(status: AdoptionRequestStatus.withdrawn) => Success(current),
+      AdoptionRequest(status: AdoptionRequestStatus.pending) => requests.save(
+        current.copyWith(status: AdoptionRequestStatus.withdrawn),
+        from: AdoptionRequestStatus.pending,
+      ),
+      _ => const Failure(WithdrawNotAllowed()),
+    };
+  }
 }
