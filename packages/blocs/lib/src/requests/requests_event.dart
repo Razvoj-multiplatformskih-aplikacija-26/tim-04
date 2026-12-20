@@ -8,6 +8,12 @@ final class MyRequestsRequested extends AdoptionRequestEvent {
   const MyRequestsRequested();
 }
 
+final class _RequestsArrived extends AdoptionRequestEvent {
+  const _RequestsArrived(this.snapshot);
+
+  final RequestsSnapshot? snapshot;
+}
+
 final class RequestSubmitted extends AdoptionRequestEvent {
   const RequestSubmitted(this.animalId, this.motivation);
 
@@ -31,6 +37,12 @@ final class RequestRejected extends AdoptionRequestEvent {
   const RequestRejected(this.id);
 
   final AdoptionRequestId id;
+}
+
+final class RequestRejectionAcknowledged extends AdoptionRequestEvent {
+  const RequestRejectionAcknowledged(this.changeKey);
+
+  final String changeKey;
 }
 
 final class RequestsNoticeAcknowledged extends AdoptionRequestEvent {

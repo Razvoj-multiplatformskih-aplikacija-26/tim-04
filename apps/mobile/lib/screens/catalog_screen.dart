@@ -8,6 +8,7 @@ import 'package:ui/ui.dart';
 
 import '../widgets/animal_card.dart';
 import '../widgets/animals_filter_bar.dart';
+import '../widgets/catalog_failure_view.dart';
 import '../widgets/fake_data_controls.dart';
 
 class CatalogScreen extends StatelessWidget {
@@ -41,7 +42,7 @@ class CatalogScreen extends StatelessWidget {
               Expanded(
                 child: switch (state) {
                   AnimalsLoading() => const LoadingView(),
-                  AnimalsFailure(:final cause) => FailureView(
+                  AnimalsFailure(:final cause) => CatalogFailureView(
                     cause: cause,
                     onRetry: () => bloc.add(const AnimalsRetried()),
                   ),

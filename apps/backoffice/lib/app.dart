@@ -111,7 +111,9 @@ class _SignedInAppState extends State<_SignedInApp> {
           BlocProvider(
             create: (_) => AdoptionRequestBloc(
               user: widget.user,
-              getRequests: dependencies.getRequests,
+              watchRequests: dependencies.watchRequests,
+              refreshRequests: dependencies.refreshRequests,
+              acknowledgeRejection: dependencies.acknowledgeRejection,
               submitRequest: dependencies.submitRequest,
               withdrawRequest: dependencies.withdrawRequest,
               approveRequest: dependencies.approveRequest,

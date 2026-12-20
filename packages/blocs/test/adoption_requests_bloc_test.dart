@@ -53,17 +53,33 @@ void main() {
 
   late FakeShelterRepository repo;
 
-  AdoptionRequestBloc blocWith(User user, List<AdoptionRequest> list) {
+  RequestsLoaded loaded(List<AdoptionRequest> requests, {bool busy = false, RequestsNotice? notice, Animal? changed}) =>
+      RequestsLoaded(
+        requests: requests,
+        animals: {
+          for (final animal in [rex, luna, bobi, ?changed])
+            if (requests.any((request) => request.animalId == animal.id)) animal.id: animal,
+        },
+        refreshedAt: now,
+        busy: busy,
+        notice: notice,
+      );
+
+  AdoptionRequestBloc blocWith(User user, List<AdoptionRequest> list, {Duration? refreshEvery}) {
     repo = FakeShelterRepository(animals: [rex, luna, bobi], requests: list);
     final requests = FakeAdoptionRequestRepository(repo);
     final clock = FixedClock(now);
+    final feed = OnlineRequestsFeed(requests: requests, animals: repo, clock: clock);
     return AdoptionRequestBloc(
       user: user,
-      getRequests: GetRequests(requests: requests),
+      watchRequests: WatchRequests(feed: feed),
+      refreshRequests: RefreshRequests(feed: feed),
+      acknowledgeRejection: AcknowledgeRejection(feed: feed),
       submitRequest: SubmitRequest(requests: requests, animals: repo, clock: clock, newId: () => 'r-new'),
       withdrawRequest: WithdrawRequest(requests: requests, clock: clock),
       approveRequest: ApproveRequest(requests: requests, animals: repo, clock: clock, notifier: const NoopNotifier()),
       rejectRequest: RejectRequest(requests: requests, notifier: const NoopNotifier()),
+      refreshEvery: refreshEvery,
     );
   }
 
@@ -81,7 +97,7 @@ void main() {
       },
       skip: 2,
       expect: () => [
-        RequestsLoaded(requests: [anasForRex, markosForRex]),
+        loaded([anasForRex, markosForRex]),
       ],
     );
 
@@ -98,7 +114,61 @@ void main() {
       },
       expect: () => [
         const RequestsLoading(),
-        RequestsLoaded(requests: [anasForRex]),
+        loaded([anasForRex]),
+        isA<RequestsLoaded>()
+            .having((state) => state.requests, 'requests', [anasForRex])
+            .having((state) => state.refreshedAt, 'refreshedAt', now)
+            .having((state) => state.refreshFailure, 'refreshFailure', isA<RepositoryException>()),
+      ],
+    );
+
+    blocTest<AdoptionRequestBloc, AdoptionRequestState>(
+      'a refresh that works again clears the failure',
+      build: () => blocWith(coordinator, [anasForRex]),
+      act: (bloc) async {
+        bloc.add(const MyRequestsRequested());
+        await Future<void>.delayed(Duration.zero);
+        repo.failNextRequest();
+        bloc.add(const RequestsRefreshed());
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const RequestsRefreshed());
+      },
+      skip: 3,
+      expect: () => [
+        loaded([anasForRex]),
+      ],
+    );
+
+    blocTest<AdoptionRequestBloc, AdoptionRequestState>(
+      'a refresh after a failed start shows the list without the old failure',
+      build: () {
+        final bloc = blocWith(ana, [anasForRex]);
+        repo.failNextRequest();
+        return bloc;
+      },
+      act: (bloc) async {
+        bloc.add(const MyRequestsRequested());
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const RequestsRefreshed());
+      },
+      skip: 2,
+      expect: () => [
+        loaded([anasForRex]),
+      ],
+    );
+
+    blocTest<AdoptionRequestBloc, AdoptionRequestState>(
+      'refreshes by itself while the app is open',
+      build: () => blocWith(coordinator, [anasForRex], refreshEvery: const Duration(milliseconds: 20)),
+      act: (bloc) async {
+        bloc.add(const MyRequestsRequested());
+        await bloc.stream.firstWhere((state) => state is RequestsLoaded);
+        await FakeAdoptionRequestRepository(repo).submit(markosForRex);
+        await bloc.stream.firstWhere((state) => state is RequestsLoaded && state.requests.length == 2);
+      },
+      skip: 2,
+      expect: () => [
+        loaded([anasForRex, markosForRex]),
       ],
     );
 
@@ -108,7 +178,7 @@ void main() {
       act: (bloc) => bloc.add(const MyRequestsRequested()),
       expect: () => [
         const RequestsLoading(),
-        RequestsLoaded(requests: [anasForRex, anasForLuna]),
+        loaded([anasForRex, anasForLuna]),
       ],
     );
 
@@ -118,7 +188,7 @@ void main() {
       act: (bloc) => bloc.add(const MyRequestsRequested()),
       expect: () => [
         const RequestsLoading(),
-        RequestsLoaded(requests: [anasForRex, markosForRex]),
+        loaded([anasForRex, markosForRex]),
       ],
     );
 
@@ -138,7 +208,7 @@ void main() {
         const RequestsLoading(),
         isA<RequestsFailure>(),
         const RequestsLoading(),
-        RequestsLoaded(requests: [anasForRex]),
+        loaded([anasForRex]),
       ],
     );
   });
@@ -162,8 +232,9 @@ void main() {
       },
       skip: 2,
       expect: () => [
-        RequestsLoaded(requests: [anasForRex], busy: true),
-        RequestsLoaded(requests: [anasForRex, anasForLunaNew], notice: RequestSaved(anasForLunaNew)),
+        loaded([anasForRex], busy: true),
+        loaded([anasForRex], notice: RequestSaved(anasForLunaNew)),
+        loaded([anasForRex, anasForLunaNew], notice: RequestSaved(anasForLunaNew)),
       ],
     );
 
@@ -177,11 +248,8 @@ void main() {
       },
       skip: 2,
       expect: () => [
-        RequestsLoaded(requests: [anasForRex, anasForLuna], busy: true),
-        RequestsLoaded(
-          requests: [anasForRex, anasForLuna],
-          notice: const RequestRefused(TooManyActiveRequests(max: 2)),
-        ),
+        loaded([anasForRex, anasForLuna], busy: true),
+        loaded([anasForRex, anasForLuna], notice: const RequestRefused(TooManyActiveRequests(max: 2))),
       ],
       verify: (_) async => expect(await repo.requests(), hasLength(2)),
     );
@@ -200,17 +268,11 @@ void main() {
       },
       skip: 2,
       expect: () => [
-        RequestsLoaded(requests: [anasForRex, anasForLuna], busy: true),
-        RequestsLoaded(
-          requests: [anasForRex, anasForLuna],
-          notice: const RequestRefused(TooManyActiveRequests(max: 2)),
-        ),
-        RequestsLoaded(requests: [anasForRex, anasForLuna]),
-        RequestsLoaded(requests: [anasForRex, anasForLuna], busy: true),
-        RequestsLoaded(
-          requests: [anasForRex, anasForLuna],
-          notice: const RequestRefused(TooManyActiveRequests(max: 2)),
-        ),
+        loaded([anasForRex, anasForLuna], busy: true),
+        loaded([anasForRex, anasForLuna], notice: const RequestRefused(TooManyActiveRequests(max: 2))),
+        loaded([anasForRex, anasForLuna]),
+        loaded([anasForRex, anasForLuna], busy: true),
+        loaded([anasForRex, anasForLuna], notice: const RequestRefused(TooManyActiveRequests(max: 2))),
       ],
     );
 
@@ -225,7 +287,7 @@ void main() {
       },
       skip: 2,
       expect: () => [
-        RequestsLoaded(requests: [anasForRex], busy: true),
+        loaded([anasForRex], busy: true),
         isA<RequestsLoaded>()
             .having((state) => state.requests, 'requests', [anasForRex])
             .having((state) => state.notice, 'notice', isA<RequestFailed>()),
@@ -246,8 +308,9 @@ void main() {
       expect: () {
         final withdrawn = anasForRex.copyWith(status: AdoptionRequestStatus.withdrawn);
         return [
-          RequestsLoaded(requests: [anasForRex], busy: true),
-          RequestsLoaded(requests: [withdrawn], notice: RequestSaved(withdrawn)),
+          loaded([anasForRex], busy: true),
+          loaded([anasForRex], notice: RequestSaved(withdrawn)),
+          loaded([withdrawn], notice: RequestSaved(withdrawn)),
         ];
       },
     );
@@ -264,8 +327,8 @@ void main() {
       },
       skip: 2,
       expect: () => [
-        RequestsLoaded(requests: [approved], busy: true),
-        RequestsLoaded(requests: [approved], notice: const RequestRefused(WithdrawNotAllowed())),
+        loaded([approved], busy: true),
+        loaded([approved], notice: const RequestRefused(WithdrawNotAllowed())),
       ],
     );
   });
@@ -283,14 +346,18 @@ void main() {
       expect: () {
         final approved = anasForRex.copyWith(status: AdoptionRequestStatus.approved);
         return [
-          RequestsLoaded(requests: [anasForRex, markosForRex, jelenasForRex], busy: true),
-          RequestsLoaded(
-            requests: [
+          loaded([anasForRex, markosForRex, jelenasForRex], busy: true),
+          loaded([anasForRex, markosForRex, jelenasForRex], notice: RequestSaved(approved)),
+          loaded(
+            [
               approved,
               markosForRex.copyWith(status: AdoptionRequestStatus.rejected),
               jelenasForRex.copyWith(status: AdoptionRequestStatus.rejected),
             ],
             notice: RequestSaved(approved),
+            changed: rex.copyWith(
+              status: Reserved(requestId: anasForRex.id, approvedBy: coordinator.id, at: now),
+            ),
           ),
         ];
       },
@@ -310,8 +377,8 @@ void main() {
       },
       skip: 2,
       expect: () => [
-        RequestsLoaded(requests: [anasForRex], busy: true),
-        RequestsLoaded(requests: [anasForRex], notice: const RequestRefused(NotAllowed())),
+        loaded([anasForRex], busy: true),
+        loaded([anasForRex], notice: const RequestRefused(NotAllowed())),
       ],
     );
 
@@ -331,13 +398,17 @@ void main() {
       },
       skip: 2,
       expect: () => [
-        RequestsLoaded(requests: [anasForRex, markosForRex], busy: true),
-        RequestsLoaded(
-          requests: [
+        loaded([anasForRex, markosForRex], busy: true),
+        loaded([anasForRex, markosForRex], notice: const RequestRefused(InvalidRequestTransition())),
+        loaded(
+          [
             anasForRex.copyWith(status: AdoptionRequestStatus.rejected),
             markosForRex.copyWith(status: AdoptionRequestStatus.approved),
           ],
           notice: const RequestRefused(InvalidRequestTransition()),
+          changed: rex.copyWith(
+            status: Reserved(requestId: markosForRex.id, approvedBy: coordinator.id, at: now),
+          ),
         ),
       ],
     );
@@ -356,10 +427,95 @@ void main() {
       expect: () {
         final rejected = anasForRex.copyWith(status: AdoptionRequestStatus.rejected);
         return [
-          RequestsLoaded(requests: [anasForRex], busy: true),
-          RequestsLoaded(requests: [rejected], notice: RequestSaved(rejected)),
+          loaded([anasForRex], busy: true),
+          loaded([anasForRex], notice: RequestSaved(rejected)),
+          loaded([rejected], notice: RequestSaved(rejected)),
         ];
       },
     );
   });
+
+  group('without a network', () {
+    AdoptionRequestBloc blocOver(_ScriptedFeed feed) {
+      final online = blocWith(ana, [anasForRex]);
+      addTearDown(online.close);
+      return AdoptionRequestBloc(
+        user: ana,
+        watchRequests: WatchRequests(feed: feed),
+        refreshRequests: RefreshRequests(feed: feed),
+        acknowledgeRejection: AcknowledgeRejection(feed: feed),
+        submitRequest: online.submitRequest,
+        withdrawRequest: online.withdrawRequest,
+        approveRequest: online.approveRequest,
+        rejectRequest: online.rejectRequest,
+      );
+    }
+
+    final rejection = RejectedChange(
+      key: 'key-1',
+      requestId: anasForRex.id,
+      animalId: rex.id,
+      intended: AdoptionRequestStatus.withdrawn,
+      current: AdoptionRequestStatus.approved,
+      reason: const WithdrawNotAllowed(),
+    );
+    final stored = RequestsSnapshot(
+      requests: [anasForRex],
+      animals: {rex.id: rex},
+      refreshedAt: now,
+      pending: {anasForRex.id},
+      rejections: [rejection],
+    );
+
+    test('the stored requests are shown with everything the screen needs', () async {
+      final bloc = blocOver(_ScriptedFeed(stored))..add(const MyRequestsRequested());
+      addTearDown(bloc.close);
+
+      final state = await bloc.stream.firstWhere(
+        (state) => state is RequestsLoaded && state.refreshFailure != null,
+      ) as RequestsLoaded;
+
+      expect(state.requests, [anasForRex]);
+      expect(state.animals, {rex.id: rex});
+      expect(state.refreshedAt, now);
+      expect(state.pending, {anasForRex.id});
+      expect(state.rejections, [rejection]);
+    });
+
+    test('with nothing stored it says why instead of loading forever', () async {
+      final bloc = blocOver(_ScriptedFeed(null))..add(const MyRequestsRequested());
+      addTearDown(bloc.close);
+
+      final failure = await bloc.stream.firstWhere((state) => state is! RequestsLoading);
+
+      expect(failure, isA<RequestsFailure>().having((state) => state.cause, 'cause', isA<RepositoryException>()));
+    });
+
+    test('acknowledging a rejection passes its key on', () async {
+      final feed = _ScriptedFeed(stored);
+      final bloc = blocOver(feed)..add(const RequestRejectionAcknowledged('key-1'));
+
+      await pumpEventQueue();
+      await bloc.close();
+
+      expect(feed.acknowledged, ['key-1']);
+    });
+  });
+}
+
+final class _ScriptedFeed implements RequestsFeed {
+  _ScriptedFeed(this.stored);
+
+  final RequestsSnapshot? stored;
+  final acknowledged = <String>[];
+
+  @override
+  Stream<RequestsSnapshot?> watch(User by) => Stream.value(stored);
+
+  @override
+  Future<void> refresh(User by) async =>
+      throw const RepositoryException('No connection', failure: RepositoryFailure.unreachable);
+
+  @override
+  Future<void> acknowledge(String changeKey) async => acknowledged.add(changeKey);
 }

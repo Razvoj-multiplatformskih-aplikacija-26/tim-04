@@ -12,16 +12,17 @@ class LoadingView extends StatelessWidget {
 }
 
 class FailureView extends StatelessWidget {
-  const FailureView({super.key, this.cause, required this.onRetry});
+  const FailureView({super.key, this.cause, this.message, required this.onRetry});
 
   final Object? cause;
+  final String? message;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     return _MessageView(
       icon: Icons.cloud_off_outlined,
-      message: failureMessage(cause ?? const Object()),
+      message: message ?? failureMessage(cause ?? const Object()),
       action: FilledButton.icon(
         onPressed: onRetry,
         icon: const Icon(Icons.refresh),

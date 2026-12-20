@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:ui/ui.dart';
 
+import '../widgets/requests_connection_lamp.dart';
+
 class RequestDetailScreen extends StatelessWidget {
   const RequestDetailScreen({super.key, required this.id});
 
@@ -29,7 +31,7 @@ class RequestDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<AdoptionRequestBloc, AdoptionRequestState>(
-      listenWhen: (previous, current) => current is RequestsLoaded && current.notice != null,
+      listenWhen: bringsNotice,
       listener: (context, state) => _showNotice(context, (state as RequestsLoaded).notice!),
       builder: (context, state) {
         final bloc = context.read<AdoptionRequestBloc>();
@@ -40,10 +42,10 @@ class RequestDetailScreen extends StatelessWidget {
             return _Message(
               child: FailureView(cause: cause, onRetry: () => bloc.add(const MyRequestsRequested())),
             );
-          case RequestsLoaded(:final requests, :final busy):
+          case RequestsLoaded(:final requests, :final animals, :final busy):
             final request = _find(requests);
             if (request == null) return const _Message(child: EmptyView(message: 'Zahtev nije pronađen.'));
-            return _RequestDetail(request: request, busy: busy);
+            return _RequestDetail(request: request, animal: animals[request.animalId], busy: busy);
         }
       },
     );
@@ -65,9 +67,10 @@ class _Message extends StatelessWidget {
 }
 
 class _RequestDetail extends StatelessWidget {
-  const _RequestDetail({required this.request, required this.busy});
+  const _RequestDetail({required this.request, required this.animal, required this.busy});
 
   final AdoptionRequest request;
+  final Animal? animal;
   final bool busy;
 
   Future<void> _confirmWithdrawal(BuildContext context, String animalName) async {
@@ -90,37 +93,43 @@ class _RequestDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final animal = context.watch<AnimalsBloc>().animalById(request.animalId);
     final animalName = animal?.name.text ?? request.animalId.value;
     final canWithdraw = request.status == AdoptionRequestStatus.pending;
     return Scaffold(
       appBar: AppBar(title: const Text('Zahtev')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      body: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(header: true, child: Text(animalName, style: theme.textTheme.headlineMedium)),
-              ),
-              const SizedBox(width: 8),
-              RequestStatusChip(status: request.status),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Card(
-            child: Column(
+          const RequestsConnectionLamp(),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
-                _DetailRow(icon: Icons.event_outlined, label: 'Podnet', value: formatLongDate(request.createdAt)),
-                const Divider(indent: 16, endIndent: 16),
-                _DetailRow(icon: Icons.info_outline, label: 'Stanje', value: request.status.label),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(header: true, child: Text(animalName, style: theme.textTheme.headlineMedium)),
+                    ),
+                    const SizedBox(width: 8),
+                    RequestStatusChip(status: request.status),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Card(
+                  child: Column(
+                    children: [
+                      _DetailRow(icon: Icons.event_outlined, label: 'Podnet', value: formatLongDate(request.createdAt)),
+                      const Divider(indent: 16, endIndent: 16),
+                      _DetailRow(icon: Icons.info_outline, label: 'Stanje', value: request.status.label),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Text('Motivacija', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                Text(request.motivation.text, style: theme.textTheme.bodyLarge),
               ],
             ),
           ),
-          const SizedBox(height: 24),
-          Text('Motivacija', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Text(request.motivation.text, style: theme.textTheme.bodyLarge),
         ],
       ),
       bottomNavigationBar: canWithdraw

@@ -10,6 +10,7 @@ final class BackofficeDependencies {
   BackofficeDependencies({
     required AnimalRepository animals,
     required AdoptionRequestRepository requests,
+    required RequestsFeed requestsFeed,
     required SessionRepository sessions,
     required this.clock,
     required this.newId,
@@ -19,7 +20,9 @@ final class BackofficeDependencies {
        intakeAnimal = IntakeAnimal(animals: animals, clock: clock, newId: () => 'a-${newId()}'),
        startQuarantine = StartQuarantine(animals: animals, clock: clock),
        endQuarantine = EndQuarantine(animals: animals, clock: clock),
-       getRequests = GetRequests(requests: requests),
+       watchRequests = WatchRequests(feed: requestsFeed),
+       refreshRequests = RefreshRequests(feed: requestsFeed),
+       acknowledgeRejection = AcknowledgeRejection(feed: requestsFeed),
        submitRequest = SubmitRequest(requests: requests, animals: animals, clock: clock, newId: newId),
        withdrawRequest = WithdrawRequest(requests: requests, clock: clock),
        approveRequest = ApproveRequest(
@@ -36,29 +39,36 @@ final class BackofficeDependencies {
 
   factory BackofficeDependencies.server({required Uri baseUri, required TokenStore tokens}) {
     final api = ApiClient(baseUri: baseUri, tokens: tokens);
+    const clock = SystemClock();
+    final animals = HttpAnimalRepository(api);
+    final requests = HttpAdoptionRequestRepository(api);
     var nextId = 0;
     return BackofficeDependencies(
-      animals: HttpAnimalRepository(api),
-      requests: HttpAdoptionRequestRepository(api),
+      animals: animals,
+      requests: requests,
+      requestsFeed: OnlineRequestsFeed(requests: requests, animals: animals, clock: clock),
       sessions: HttpSessionRepository(api),
-      clock: const SystemClock(),
+      clock: clock,
       newId: () => 'new-${++nextId}',
       users: seedUsers,
     );
   }
 
   factory BackofficeDependencies.fake({User? signedIn = coordinator}) {
+    const clock = SystemClock();
     final fake = FakeShelterRepository();
+    final requests = FakeAdoptionRequestRepository(fake);
     var nextId = 0;
 
     return BackofficeDependencies(
       animals: fake,
       sessions: FakeSessions(signedIn: signedIn),
-      clock: const SystemClock(),
+      clock: clock,
       newId: () => 'new-${++nextId}',
       users: seedUsers,
       fakeRepository: fake,
-      requests: FakeAdoptionRequestRepository(fake),
+      requests: requests,
+      requestsFeed: OnlineRequestsFeed(requests: requests, animals: fake, clock: clock),
     );
   }
 
@@ -73,7 +83,9 @@ final class BackofficeDependencies {
   final List<User> users;
   final FakeShelterRepository? fakeRepository;
 
-  final GetRequests getRequests;
+  final WatchRequests watchRequests;
+  final RefreshRequests refreshRequests;
+  final AcknowledgeRejection acknowledgeRejection;
   final SubmitRequest submitRequest;
   final WithdrawRequest withdrawRequest;
   final ApproveRequest approveRequest;

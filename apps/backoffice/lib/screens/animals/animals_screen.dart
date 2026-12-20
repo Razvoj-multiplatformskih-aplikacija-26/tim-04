@@ -159,10 +159,7 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
   Widget build(BuildContext context) {
     return MultiBlocListener(
       listeners: [
-        BlocListener<AdoptionRequestBloc, AdoptionRequestState>(
-          listenWhen: (previous, current) => previous is RequestsLoaded && current is RequestsLoaded,
-          listener: _onRequestsChanged,
-        ),
+        BlocListener<AdoptionRequestBloc, AdoptionRequestState>(listenWhen: bringsNotice, listener: _onRequestsChanged),
         BlocListener<AnimalsBloc, AnimalsState>(
           listenWhen: (previous, current) => current is AnimalsLoaded && current.notice != null,
           listener: _onAnimalsNotice,
