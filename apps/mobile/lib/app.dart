@@ -50,12 +50,20 @@ class _UtocisteAppState extends State<UtocisteApp> {
             ),
             SignedOut(:final reason) => _material(
               key: ValueKey('signed-out ${reason?.name}'),
-              home: LoginScreen(
-                title: 'Utočište',
-                logIn: dependencies.logIn,
-                reason: reason,
-                roleNotAllowedMessage: 'Aplikacija je za udomitelje. Osoblje koristi backoffice.',
-                onSignedIn: (user) => _session.add(SessionStarted(user)),
+              home: StreamBuilder<int>(
+                stream: dependencies.unsentWithdrawals,
+                initialData: 0,
+                builder: (context, unsent) => LoginScreen(
+                  title: 'Utočište',
+                  logIn: dependencies.logIn,
+                  reason: reason,
+                  notice: switch (unsent.data ?? 0) {
+                    0 => null,
+                    final count => 'Neposlata povlačenja ($count) čekaju da se ponovo prijavite.',
+                  },
+                  roleNotAllowedMessage: 'Aplikacija je za udomitelje. Osoblje koristi backoffice.',
+                  onSignedIn: (user) => _session.add(SessionStarted(user)),
+                ),
               ),
             ),
             SignedIn(:final user) => _SignedInApp(key: ValueKey(user.id), user: user, dependencies: dependencies),

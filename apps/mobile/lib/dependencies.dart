@@ -17,6 +17,7 @@ final class AppDependencies {
     required this.requestsFeed,
     required SessionRepository sessions,
     this.queuesChanges = false,
+    this.unsentWithdrawals = const Stream.empty(),
     this.fakeRepository,
   }) : logIn = LogIn(sessions: sessions),
        restoreSession = RestoreSession(sessions: sessions),
@@ -45,6 +46,7 @@ final class AppDependencies {
       requests: requests,
       requestsFeed: requests,
       queuesChanges: true,
+      unsentWithdrawals: requests.watchUnsent(),
       sessions: LocalFirstSessions(remote: HttpSessionRepository(api), database: database),
     );
   }
@@ -65,6 +67,7 @@ final class AppDependencies {
   final AdoptionRequestRepository requests;
   final RequestsFeed requestsFeed;
   final bool queuesChanges;
+  final Stream<int> unsentWithdrawals;
   final FakeShelterRepository? fakeRepository;
   final LogIn logIn;
   final RestoreSession restoreSession;

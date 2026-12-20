@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ui/ui.dart';
 
+import '../widgets/rejected_changes.dart';
 import '../widgets/requests_connection_lamp.dart';
 import '../widgets/waiting_to_send.dart';
 
@@ -21,6 +22,7 @@ class MyRequestsScreen extends StatelessWidget {
       body: Column(
         children: [
           const RequestsConnectionLamp(),
+          const RejectedChanges(),
           Expanded(
             child: BlocBuilder<AdoptionRequestBloc, AdoptionRequestState>(
               builder: (context, state) => switch (state) {

@@ -14,6 +14,7 @@ class LoginScreen extends StatelessWidget {
     required this.onSignedIn,
     required this.roleNotAllowedMessage,
     this.reason,
+    this.notice,
     this.appBar,
   });
 
@@ -22,6 +23,7 @@ class LoginScreen extends StatelessWidget {
   final void Function(User user) onSignedIn;
   final String roleNotAllowedMessage;
   final SignOutReason? reason;
+  final String? notice;
   final PreferredSizeWidget? appBar;
 
   @override
@@ -34,7 +36,7 @@ class LoginScreen extends StatelessWidget {
         },
         child: Scaffold(
           appBar: appBar,
-          body: _LoginForm(title: title, reason: reason, roleNotAllowedMessage: roleNotAllowedMessage),
+          body: _LoginForm(title: title, reason: reason, notice: notice, roleNotAllowedMessage: roleNotAllowedMessage),
         ),
       ),
     );
@@ -42,11 +44,12 @@ class LoginScreen extends StatelessWidget {
 }
 
 class _LoginForm extends StatefulWidget {
-  const _LoginForm({required this.title, required this.roleNotAllowedMessage, this.reason});
+  const _LoginForm({required this.title, required this.roleNotAllowedMessage, this.reason, this.notice});
 
   final String title;
   final String roleNotAllowedMessage;
   final SignOutReason? reason;
+  final String? notice;
 
   @override
   State<_LoginForm> createState() => _LoginFormState();
@@ -141,6 +144,14 @@ class _LoginFormState extends State<_LoginForm> {
                         )
                       : const Text('Prijavi se'),
                 ),
+                if (widget.notice case final notice?) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    notice,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ],
               ],
             ),
           ),

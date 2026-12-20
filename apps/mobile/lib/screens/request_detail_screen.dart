@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:ui/ui.dart';
 
 import '../dependencies.dart';
+import '../widgets/rejected_changes.dart';
 import '../widgets/requests_connection_lamp.dart';
 import '../widgets/waiting_to_send.dart';
 
@@ -110,6 +111,7 @@ class _RequestDetail extends StatelessWidget {
       body: Column(
         children: [
           const RequestsConnectionLamp(),
+          RejectedChanges(only: request.id),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),

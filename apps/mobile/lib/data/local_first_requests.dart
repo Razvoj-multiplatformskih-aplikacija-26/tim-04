@@ -175,6 +175,15 @@ final class LocalFirstRequests implements RequestsFeed, AdoptionRequestRepositor
     return Success(request);
   }
 
+  Stream<int> watchUnsent() {
+    final unsent = database.outbox.id.count();
+    return (database.selectOnly(database.outbox)
+          ..addColumns([unsent])
+          ..where(database.outbox.problem.isNull()))
+        .map((row) => row.read(unsent) ?? 0)
+        .watchSingle();
+  }
+
   Future<void> send() {
     _sendAgain = _sending != null;
     return _sending ??= _sendAll().whenComplete(() => _sending = null);

@@ -10,6 +10,7 @@ import '../widgets/animal_card.dart';
 import '../widgets/animals_filter_bar.dart';
 import '../widgets/catalog_failure_view.dart';
 import '../widgets/fake_data_controls.dart';
+import '../widgets/log_out.dart';
 
 class CatalogScreen extends StatelessWidget {
   const CatalogScreen({super.key});
@@ -22,11 +23,7 @@ class CatalogScreen extends StatelessWidget {
         title: const Text('Životinje'),
         actions: [
           if (kDebugMode) const FakeDataControls(),
-          IconButton(
-            tooltip: 'Odjavi se',
-            onPressed: () => context.read<SessionBloc>().add(const SessionLogOutRequested()),
-            icon: const Icon(Icons.logout),
-          ),
+          IconButton(tooltip: 'Odjavi se', onPressed: () => logOut(context), icon: const Icon(Icons.logout)),
         ],
       ),
       body: BlocBuilder<AnimalsBloc, AnimalsState>(

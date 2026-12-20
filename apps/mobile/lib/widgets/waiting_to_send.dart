@@ -12,7 +12,9 @@ class WaitingToSend extends StatelessWidget {
       children: [
         Icon(Icons.schedule, size: 16, color: color),
         const SizedBox(width: 6),
-        Text('Čeka slanje', style: theme.textTheme.labelMedium?.copyWith(color: color)),
+        Flexible(
+          child: Text('Čeka slanje', style: theme.textTheme.labelMedium?.copyWith(color: color)),
+        ),
       ],
     );
   }
