@@ -33,10 +33,8 @@ String codeOf(http.Response response) => (jsonDecode(response.body) as Map<Strin
 Future<http.Response> approve(String userId, String requestId) =>
     http.post(at(ApiPaths.approval(requestId)), headers: as(userId));
 
-Future<http.Response> withdraw(String userId, String requestId, {String? key}) => http.post(
-  at(ApiPaths.withdrawal(requestId)),
-  headers: {...as(userId), ApiHeaders.idempotencyKey: ?key},
-);
+Future<http.Response> withdraw(String userId, String requestId, {String? key}) =>
+    http.post(at(ApiPaths.withdrawal(requestId)), headers: {...as(userId), ApiHeaders.idempotencyKey: ?key});
 
 Future<String> statusOf(String requestId) async {
   final rows = await database.execute(
