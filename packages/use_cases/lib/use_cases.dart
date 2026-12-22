@@ -1,4 +1,5 @@
 export 'src/approve_request.dart';
+export 'src/announce_rejection.dart';
 export 'src/change_request.dart';
 export 'src/clock.dart';
 export 'src/end_quarantine.dart';
@@ -9,6 +10,7 @@ export 'src/online_requests_feed.dart';
 export 'src/ports/adoption_notifier.dart';
 export 'src/ports/adoption_request_repository.dart';
 export 'src/ports/animal_repository.dart';
+export 'src/ports/device_alerts.dart';
 export 'src/ports/requests_feed.dart';
 export 'src/ports/session_repository.dart';
 export 'src/ports/withdrawal_sender.dart';
