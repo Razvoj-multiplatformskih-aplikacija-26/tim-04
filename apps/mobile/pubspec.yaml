@@ -16,6 +16,8 @@ dependencies:
     path: ../../packages/api_mapping
   blocs:
     path: ../../packages/blocs
+  device_notifications:
+    path: ../../plugins/device_notifications
   domain:
     path: ../../packages/domain
   drift: 2.34.4

@@ -4,6 +4,7 @@
 build/
 *.g.dart.bak
 pubspec_overrides.yaml
+.gradle/
 
 # IDE
 .idea/

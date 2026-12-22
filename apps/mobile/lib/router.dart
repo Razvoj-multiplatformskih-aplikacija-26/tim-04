@@ -6,6 +6,7 @@ import 'screens/animal_detail_screen.dart';
 import 'screens/catalog_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/my_requests_screen.dart';
+import 'screens/notifications_screen.dart';
 import 'screens/request_detail_screen.dart';
 import 'screens/request_form_screen.dart';
 
@@ -46,6 +47,11 @@ GoRouter createRouter() {
                 path: '/requests',
                 builder: (context, state) => const MyRequestsScreen(),
                 routes: [
+                  GoRoute(
+                    path: 'notifications',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const NotificationsScreen(),
+                  ),
                   GoRoute(
                     path: ':id',
                     parentNavigatorKey: rootNavigatorKey,
