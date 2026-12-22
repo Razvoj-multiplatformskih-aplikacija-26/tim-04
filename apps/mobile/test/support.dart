@@ -9,8 +9,8 @@ import 'package:use_cases/use_cases.dart';
 
 Future<void> initializeTestEnvironment() => initializeDateFormatting('sr_Latn');
 
-Widget appWith(FakeShelterRepository repository, {SessionRepository? sessions}) => UtocisteApp(
-  dependencies: AppDependencies.fake(repository: repository, sessions: sessions),
+Widget appWith(FakeShelterRepository repository, {SessionRepository? sessions, DeviceAlerts? alerts}) => UtocisteApp(
+  dependencies: AppDependencies.fake(repository: repository, sessions: sessions, alerts: alerts),
 );
 
 Future<void> settle(WidgetTester tester) => tester.pumpAndSettle(const Duration(milliseconds: 100));

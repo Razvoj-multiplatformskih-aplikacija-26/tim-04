@@ -18,7 +18,16 @@ class MyRequestsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final bloc = context.read<AdoptionRequestBloc>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Moji zahtevi')),
+      appBar: AppBar(
+        title: const Text('Moji zahtevi'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_outlined),
+            tooltip: 'Obaveštenja',
+            onPressed: () => context.go('/requests/notifications'),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           const RequestsConnectionLamp(),

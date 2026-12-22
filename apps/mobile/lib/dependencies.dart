@@ -8,6 +8,7 @@ import 'data/fake_shelter_repository.dart';
 import 'data/local/local_database.dart';
 import 'data/local_first_requests.dart';
 import 'data/local_first_sessions.dart';
+import 'data/plugin_device_alerts.dart';
 import 'data/seed.dart';
 
 final class AppDependencies {
@@ -19,6 +20,7 @@ final class AppDependencies {
     this.queuesChanges = false,
     this.unsentWithdrawals = const Stream.empty(),
     this.fakeRepository,
+    this.alerts = const NoDeviceAlerts(),
   }) : logIn = LogIn(sessions: sessions),
        restoreSession = RestoreSession(sessions: sessions),
        logOut = LogOut(sessions: sessions),
@@ -46,12 +48,13 @@ final class AppDependencies {
       requests: requests,
       requestsFeed: requests,
       queuesChanges: true,
+      alerts: PluginDeviceAlerts(),
       unsentWithdrawals: requests.watchUnsent(),
       sessions: LocalFirstSessions(remote: HttpSessionRepository(api), database: database),
     );
   }
 
-  factory AppDependencies.fake({FakeShelterRepository? repository, SessionRepository? sessions}) {
+  factory AppDependencies.fake({FakeShelterRepository? repository, SessionRepository? sessions, DeviceAlerts? alerts}) {
     final fake = repository ?? FakeShelterRepository();
     final requests = FakeAdoptionRequestRepository(fake);
     return AppDependencies(
@@ -60,6 +63,7 @@ final class AppDependencies {
       requestsFeed: OnlineRequestsFeed(requests: requests, animals: fake, clock: const SystemClock()),
       sessions: sessions ?? FakeSessions(signedIn: currentUser),
       fakeRepository: fake,
+      alerts: alerts ?? const NoDeviceAlerts(),
     );
   }
 
@@ -69,6 +73,7 @@ final class AppDependencies {
   final bool queuesChanges;
   final Stream<int> unsentWithdrawals;
   final FakeShelterRepository? fakeRepository;
+  final DeviceAlerts alerts;
   final LogIn logIn;
   final RestoreSession restoreSession;
   final LogOut logOut;
