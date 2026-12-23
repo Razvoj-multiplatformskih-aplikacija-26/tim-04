@@ -41,6 +41,9 @@ Future<http.Response> submit(String userId, String animalId) => http.post(
 Future<http.Response> approve(String userId, String requestId) =>
     http.post(at(ApiPaths.approval(requestId)), headers: as(userId));
 
+Future<http.Response> withdraw(String userId, String requestId) =>
+    http.post(at(ApiPaths.withdrawal(requestId)), headers: as(userId));
+
 Future<List<String>> requestStatuses(String animalId) async {
   final rows = await database.execute(
     Sql.named('SELECT status FROM adoption_requests WHERE animal_id = @animal'),
@@ -102,6 +105,7 @@ void main() {
   });
 
   test('five coordinators approving five different requests for one animal at once reserve it only once', () async {
+    expect((await withdraw('u-ana', seededRequest(9))).statusCode, 200);
     final applicants = ['u-ana', 'u-marko', 'u-jelena', 'u-nikola', 'u-stefan'];
     final requestIds = [for (final applicant in applicants) bodyOf(await submit(applicant, 'a-04'))['id']! as String];
 

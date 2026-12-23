@@ -17,6 +17,7 @@ final class LocalFirstRequests implements RequestsFeed, AdoptionRequestRepositor
     required this.sender,
     required this.database,
     required this.clock,
+    required this.announceRejection,
     Random? random,
   }) : _server = requests,
        _random = random ?? Random.secure();
@@ -29,6 +30,7 @@ final class LocalFirstRequests implements RequestsFeed, AdoptionRequestRepositor
   final WithdrawalSender sender;
   final LocalDatabase database;
   final Clock clock;
+  final AnnounceRejection announceRejection;
   final Random _random;
   final _changedAt = <String, int>{};
   var _changes = 0;
@@ -73,17 +75,7 @@ final class LocalFirstRequests implements RequestsFeed, AdoptionRequestRepositor
       rejections: [
         for (final change in queue)
           if (change.problem case final problem?)
-            RejectedChange(
-              key: change.idempotencyKey,
-              requestId: AdoptionRequestId(change.requestId),
-              animalId: AnimalId(change.animalId),
-              intended: AdoptionRequestStatus.withdrawn,
-              current: switch (statuses[change.requestId]) {
-                AdoptionRequestStatus.withdrawn => null,
-                final status => status,
-              },
-              reason: ProblemDto.fromJson(_object(problem)).toDomainError(),
-            ),
+            _rejected(change, ProblemDto.fromJson(_object(problem)), statuses[change.requestId]),
       ],
     );
   });
@@ -234,7 +226,27 @@ final class LocalFirstRequests implements RequestsFeed, AdoptionRequestRepositor
       )..where((o) => o.id.equals(change.id))).write(OutboxCompanion(problem: Value(jsonEncode(problem.toJson()))));
       if (current != null) await _store(current);
     });
+    await _announce(change, problem, current?.status);
   }
+
+  Future<void> _announce(OutboxData change, ProblemDto problem, AdoptionRequestStatus? current) async {
+    if (await _signedInId() != change.userId) return;
+    final animal = await (database.select(
+      database.storedAnimals,
+    )..where((a) => a.id.equals(change.animalId))).getSingleOrNull();
+    final name = animal == null ? null : AnimalDto.fromJson(_object(animal.contract)).toDomain().name.text;
+    unawaited(announceRejection(_rejected(change, problem, current), animalName: name ?? 'nepoznata životinja'));
+  }
+
+  static RejectedChange _rejected(OutboxData change, ProblemDto problem, AdoptionRequestStatus? current) =>
+      RejectedChange(
+        key: change.idempotencyKey,
+        requestId: AdoptionRequestId(change.requestId),
+        animalId: AnimalId(change.animalId),
+        intended: AdoptionRequestStatus.withdrawn,
+        current: current == AdoptionRequestStatus.withdrawn ? null : current,
+        reason: problem.toDomainError(),
+      );
 
   Future<void> _store(AdoptionRequest request) async {
     if (await _signedInId() != request.applicantId.value) return;

@@ -46,6 +46,7 @@ void main() {
   late LocalDatabase database;
   late FakeShelterRepository shelter;
   late FakeWithdrawalServer server;
+  late RecordingAlerts alerts;
   late LocalFirstRequests requests;
 
   LocalFirstRequests open({AnimalRepository? animals}) => LocalFirstRequests(
@@ -54,6 +55,7 @@ void main() {
     sender: server,
     database: database,
     clock: clock,
+    announceRejection: AnnounceRejection(alerts: alerts),
   );
 
   LocalFirstSessions sessionsOf(User user) => LocalFirstSessions(
@@ -84,6 +86,7 @@ void main() {
     database = LocalDatabase(NativeDatabase.memory());
     shelter = FakeShelterRepository(latency: Duration.zero);
     server = FakeWithdrawalServer(shelter);
+    alerts = RecordingAlerts();
     requests = open();
     await signIn(ana);
     await requests.refresh(ana);
@@ -273,6 +276,59 @@ void main() {
     await requests.acknowledge(change.key);
     expect((await shown()).rejections, isEmpty);
     expect(await database.select(database.outbox).get(), isEmpty);
+  });
+
+  test('a refused withdrawal is announced on the phone once, with the animal and the status from the server', () async {
+    server.failure = RepositoryFailure.unreachable;
+    await withdraw();
+    await requests.send();
+    await decide(AdoptionRequestStatus.approved);
+    expect(alerts.told, isEmpty);
+
+    server.failure = null;
+    await requests.refresh(ana);
+    await requests.refresh(ana);
+
+    final (change, animalName) = alerts.told.single;
+    expect(animalName, 'Luna');
+    expect(change.requestId, lunaRequest);
+    expect(change.current, AdoptionRequestStatus.approved);
+    expect(change.key, (await shown()).rejections.single.key);
+  });
+
+  test('without permission, without notifications or with a broken channel the refusal stays as a message', () async {
+    for (final (answer, broken) in [
+      (AlertOutcome.permissionDenied, false),
+      (AlertOutcome.notAvailable, false),
+      (AlertOutcome.shown, true),
+    ]) {
+      shelter = FakeShelterRepository(latency: Duration.zero);
+      server = FakeWithdrawalServer(shelter)..failure = RepositoryFailure.unreachable;
+      alerts = RecordingAlerts()
+        ..answer = answer
+        ..broken = broken;
+      requests = open();
+      await requests.refresh(ana);
+      await withdraw();
+      await requests.send();
+      await decide(AdoptionRequestStatus.rejected);
+
+      server.failure = null;
+      await requests.refresh(ana);
+
+      expect(alerts.told, hasLength(1));
+      final change = (await shown()).rejections.single;
+      expect(change.current, AdoptionRequestStatus.rejected);
+      await requests.acknowledge(change.key);
+    }
+  });
+
+  test('an accepted withdrawal is not announced', () async {
+    await withdraw();
+    await requests.send();
+
+    expect(server.executed, 1);
+    expect(alerts.told, isEmpty);
   });
 
   test('a withdrawal from another phone first is the same intent, not a conflict', () async {
