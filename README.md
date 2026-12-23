@@ -206,7 +206,7 @@ Da je izabran backoffice, `LocalFirstRequests` i drift baza bi prešli u `apps/b
 | Koji su namerno samo uz mrežu | katalog, detalj životinje i forma zahteva; bez veze pokazuju „Katalog traži vezu sa serverom. Vaši zahtevi su dostupni i bez mreže.“ i dugme „Pokušaj ponovo“ | prazan ekran ili beskrajno učitavanje |
 | Šta se čuva i u kom obliku | moji zahtevi i životinje na koje se odnose, kao JSON iz ugovora (`AdoptionRequestDto`, `AnimalDto`); prijavljeni korisnik; vreme poslednjeg osvežavanja; red operacija (`Outbox`) | kolona za svako polje: svaka izmena DTO-a bi tražila izmenu šeme na telefonu |
 | Koliko unapred | svi moji zahtevi (najviše nekoliko desetina); fotografije su u aplikaciji (paket `ui`), pa im ne treba keš | keš celog kataloga: više podataka, a ne koristi poslu koji radi bez mreže |
-| Kako korisnik zna koliko su podaci stari | lampica na vrhu ekrana: „Povezano · osveženo u 10:42“ ili „Nema veze sa serverom · poslednji podaci od 10:42“ | podaci bez vremena: korisnik ne zna da gleda staro stanje |
+| Kako korisnik zna koliko su podaci stari | lampica na vrhu ekrana: „Na mreži“ ili „Van mreže · poslednja veza 10:42“ | podaci bez vremena: korisnik ne zna da gleda staro stanje |
 | Šta se briše pri odjavi i isteku prijave | zahtevi, životinje, korisnik i vreme osvežavanja (`clearCache`); **red operacija ostaje**; prijava drugog korisnika na istom telefonu takođe briše keš | brisanje cele baze: tiho bi obrisalo neposlata povlačenja |
 | Pokretanje bez mreže | prijavljen korisnik otvara aplikaciju sa zapamćenim podacima (`LocalFirstSessions`) | ekran prijave bez mreže: korisnik ne bi video ni svoje zahteve |
 
@@ -216,7 +216,7 @@ Da je izabran backoffice, `LocalFirstRequests` i drift baza bi prešli u `apps/b
 | --- | --- | --- |
 | Koja operacija radi bez mreže | **povlačenje zahteva na čekanju**: odmah se vidi na telefonu, uz oznaku „Čeka slanje“, i ulazi u red | — |
 | Koja ne sme | **novi zahtev**: server proverava najviše dva aktivna zahteva i da li je životinja još slobodna, a ona za to vreme može biti rezervisana; **odobravanje i odbijanje**: odlučuju trku između zahteva | novi zahtev iz reda: udomitelj bi mislio da je poslao zahtev za životinju koja je možda već rezervisana |
-| Čije vreme važi | redosled dolaska na server; vreme sa telefona služi samo za prikaz | vreme sa telefona: povlačenje napravljeno pre odobravanja bi moralo da poništi već odobren zahtev, rezervaciju životinje i automatski odbijene tuđe zahteve |
+| Čije vreme važi | redosled dolaska na server; vreme sa telefona ostaje samo u redu na telefonu i ne šalje se serveru | vreme sa telefona: povlačenje napravljeno pre odobravanja bi moralo da poništi već odobren zahtev, rezervaciju životinje i automatski odbijene tuđe zahteve |
 | Kada red šalje | odmah posle izmene, pri pokretanju aplikacije, pri osvežavanju (povlačenje nadole), na svakih 30 s dok je aplikacija otvorena i pri povratku u aplikaciju | samo na dugme: slanje mora da počne bez akcije korisnika; paket `connectivity_plus`: kaže da postoji Wi-Fi, a ne da je server dostupan |
 | Kako server zna da je operacija ponovljena | svaka operacija pri upisu u red dobija ključ (UUID v4), u istoj transakciji sa izmenom na telefonu; šalje se u zaglavlju `Idempotency-Key` pri svakom pokušaju | ključ pri slanju: ako odgovor ne stigne, sledeći pokušaj bi imao drugi ključ i server bi ga izvršio ponovo |
 | Šta server radi sa ključem | ključ važi za jednog korisnika; isti ključ i isti zahtev vraćaju sačuvan odgovor, sa `Idempotent-Replayed: true`; isti ključ za drugi zahtev je `422 idempotency-key-reused`; ključ čiji zahtev još traje je `409 idempotency-key-in-use`; odgovor `5xx` se ne pamti | pamćenje samo stanja zahteva: drugi pokušaj ne bi dobio isti odgovor kao prvi |
@@ -275,7 +275,7 @@ Server i baza moraju biti pokrenuti (`docker compose up -d`), a mobilna aplikaci
 **Rad bez mreže i slanje jednom**
 
 1. Prijavite se kao `udomitelj1` i otvorite Moji zahtevi.
-2. Isključite mrežu: avionski režim na emulatoru, ili `docker compose stop server`. Lampica pokazuje „Nema veze sa serverom“ i vreme poslednjih podataka, a zahtevi su i dalje tu.
+2. Isključite mrežu: avionski režim na emulatoru, ili `docker compose stop server`. Lampica pokazuje „Van mreže“ i vreme poslednje veze, a zahtevi su i dalje tu.
 3. Povucite zahtev za Lunu. Odmah se vidi kao povučen, uz oznaku „Čeka slanje“.
 4. Ugasite aplikaciju i pokrenite je ponovo, i dalje bez mreže. Zahtev je povučen i čeka slanje.
 5. Vratite mrežu (`docker compose start server`) i povucite listu nadole. Oznaka „Čeka slanje“ nestaje, a u backoffice-u je zahtev povučen jednom.
