@@ -276,16 +276,18 @@ Server i baza moraju biti pokrenuti (`docker compose up -d`), a mobilna aplikaci
 
 1. Prijavite se kao `udomitelj1` i otvorite Moji zahtevi.
 2. Isključite mrežu: avionski režim na emulatoru, ili `docker compose stop server`. Lampica pokazuje „Nema veze sa serverom“ i vreme poslednjih podataka, a zahtevi su i dalje tu.
-3. Povucite zahtev na čekanju. Odmah se vidi kao povučen, uz oznaku „Čeka slanje“.
+3. Povucite zahtev za Lunu. Odmah se vidi kao povučen, uz oznaku „Čeka slanje“.
 4. Ugasite aplikaciju i pokrenite je ponovo, i dalje bez mreže. Zahtev je povučen i čeka slanje.
 5. Vratite mrežu (`docker compose start server`) i povucite listu nadole. Oznaka „Čeka slanje“ nestaje, a u backoffice-u je zahtev povučen jednom.
 
 **Sukob**
 
 1. Kao `udomitelj1` dozvolite obaveštenja (zvono na ekranu Moji zahtevi).
-2. Zaustavite server (`docker compose stop server`) i povucite zahtev na čekanju.
-3. Pokrenite server (`docker compose start server`) i, pre nego što telefon pošalje povlačenje, kao `koordinator1` u backoffice-u odobrite taj zahtev.
-4. Povucite listu nadole na telefonu. Stiže obaveštenje, a na vrhu ekrana je traka sa porukom da je zahtev u međuvremenu odobren. Zahtev je odobren i na telefonu i u backoffice-u.
+2. Zaustavite server (`docker compose stop server`), povucite zahtev za Mrvicu i ugasite aplikaciju na telefonu, da ne pošalje povlačenje čim se server vrati.
+3. Pokrenite server (`docker compose start server`) i kao `koordinator1` u backoffice-u odobrite taj zahtev.
+4. Pokrenite aplikaciju na telefonu. Stiže obaveštenje, a na vrhu ekrana je traka sa porukom da je zahtev u međuvremenu odobren. Zahtev je odobren i na telefonu i u backoffice-u.
+
+Početno stanje za ponovnu proveru vraćaju `docker compose down -v` i `docker compose up -d`.
 
 **Isti ključ dvaput**
 

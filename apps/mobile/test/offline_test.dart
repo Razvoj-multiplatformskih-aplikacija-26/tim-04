@@ -58,6 +58,7 @@ void main() {
     sender: FakeWithdrawalServer(shelter),
     database: database,
     clock: clock,
+    announceRejection: const AnnounceRejection(alerts: NoDeviceAlerts()),
   );
 
   Future<void> logInAs(User user) async {

@@ -36,19 +36,21 @@ final class AppDependencies {
     );
     final animals = HttpAnimalRepository(api);
     final server = HttpAdoptionRequestRepository(api);
+    final alerts = PluginDeviceAlerts();
     final requests = LocalFirstRequests(
       requests: server,
       animals: animals,
       sender: server,
       database: database,
       clock: const SystemClock(),
+      announceRejection: AnnounceRejection(alerts: alerts),
     );
     return AppDependencies(
       animals: animals,
       requests: requests,
       requestsFeed: requests,
       queuesChanges: true,
-      alerts: PluginDeviceAlerts(),
+      alerts: alerts,
       unsentWithdrawals: requests.watchUnsent(),
       sessions: LocalFirstSessions(remote: HttpSessionRepository(api), database: database),
     );

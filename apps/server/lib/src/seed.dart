@@ -272,6 +272,13 @@ final seedRequests = [
     motivation: 'Živim sama u stanu i tražim malog psa koji voli da se mazi.',
     status: AdoptionRequestStatus.approved,
   ),
+  _request(
+    'r-09',
+    by: ana,
+    animal: 'a-03',
+    createdAt: DateTime.utc(2026, 10, 28, 17, 10),
+    motivation: 'Mrvica bi imala veliko dvorište sa travom i mnogo naše pažnje.',
+  ),
 ];
 
 Future<void> seedDemoData(Pool<void> database, {required String demoPassword}) async {

@@ -33,6 +33,22 @@ Future<void> openRequestForm(WidgetTester tester, String animalName) async {
   await settle(tester);
 }
 
+final class RecordingAlerts implements DeviceAlerts {
+  final told = <(RejectedChange, String)>[];
+  AlertOutcome answer = AlertOutcome.shown;
+  bool broken = false;
+
+  @override
+  Future<AlertOutcome> tellRejected(RejectedChange change, {required String animalName}) async {
+    told.add((change, animalName));
+    if (broken) throw Exception('notification channel is gone');
+    return answer;
+  }
+
+  @override
+  Future<AlertOutcome> askPermission() async => answer;
+}
+
 final class FakeWithdrawalServer implements WithdrawalSender {
   FakeWithdrawalServer(this.shelter);
 
